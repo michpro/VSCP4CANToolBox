@@ -81,6 +81,8 @@ The tool offers a range of functions essential for deploying VSCP-based automati
 
 * **Remote Variables:** Interface for reading and writing standard VSCP remote variables (strings, integers, floats, booleans, date/time and blocks) stored directly in the device's memory, with inline editing and valuelist/bit widgets driven by the MDF.
 
+* **Unit-aware measurements:** Measurement events are decoded with their VSCP unit and can be re-displayed in any convertible unit of the same type (a read-only selector in the Event Info panel; the table is generated from the official vscp-classes definitions).
+
 * 🚧 **Files (Coming Soon):** As described in the VSCP documentation: 'This block contains information about files that are related to the module. Pictures, videos, firmware, drivers and manuals are currently defined file types. Setup is reserved for future use.'
 
 * **Firmware Update:** Built-in tool for updating device firmware (Bootloader). Allows convenient uploading of new firmware versions in `*.bin` format directly via the CAN bus.
