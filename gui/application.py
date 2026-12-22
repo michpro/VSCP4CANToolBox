@@ -39,7 +39,7 @@ class Application(ctk.CTk): # pylint: disable=too-few-public-methods
         super().__init__()
         self.width = 1552
         self.height = 700
-        self.version = '0.93'
+        self.version = '0.94'
 
         current_path = os.path.dirname(os.path.realpath(__file__))
         icon_dir = os.path.join(current_path, 'icons')
@@ -69,32 +69,67 @@ class Application(ctk.CTk): # pylint: disable=too-few-public-methods
         self.app = AppFrame(self)
         self.status_bar = StatusFrame(self)
 
+        # Quiet mode: buffer rows instead of touching Tk; RX timestamps
+        # preserved, so the flush keeps true bus timing.
+        self._quiet_rows: list | None = None
+        self._quiet_suspended_observers: list = []
 
-    def message_dispatcher(self, msg) -> None:
-        """
-        Dispatches a received VSCP message to the UI.
 
-        Prepares the message data for display and inserts it into the message list view.
+    def set_quiet_mode(self, quiet: bool) -> None:
+        """Buffers incoming rows while True; flushes and resumes on False.
+
+        Observers stay suspended during buffering: per-frame evaluation
+        cannot trigger meaningfully on bootloader traffic.
 
         Args:
-            msg (dict): The VSCP message dictionary.
+            quiet: True to start buffering, False to flush + resume.
         """
-        self.app.right.messages.insert(self._prepare_data_to_show(msg))
+        if True is quiet:
+            if self._quiet_rows is None:
+                self._quiet_rows = []
+                observers_holder = getattr(self.app.right, 'messages', None)
+                if observers_holder is not None:
+                    self._quiet_suspended_observers = list(
+                        getattr(observers_holder, '_message_insert_observers', []))
+                    observers_holder._message_insert_observers.clear()  # pylint: disable=protected-access
+        else:
+            if self._quiet_rows is not None:
+                rows, self._quiet_rows = self._quiet_rows, None
+                observers_holder = getattr(self.app.right, 'messages', None)
+                if observers_holder is not None:
+                    observers_holder._message_insert_observers.extend(  # pylint: disable=protected-access
+                        self._quiet_suspended_observers)
+                self._quiet_suspended_observers = []
+                # Single relayout; skip per-row filter checks (all hidden).
+                if rows:
+                    self.app.right.messages.insert(rows, apply_filter=False)
+
+
+    def message_dispatcher(self, msg: dict) -> None:
+        """Formats a VSCP message; buffers it in quiet mode.
+
+        Args:
+            msg: The VSCP message dictionary.
+        """
+        rows = self._prepare_data_to_show(msg)
+        if self._quiet_rows is not None:
+            self._quiet_rows.extend(rows)
+        else:
+            self.app.right.messages.insert(rows)
 
 
     def _prepare_data_to_show(self, msg) -> list:
-        """
-        Formats raw VSCP message data into a list suitable for the UI treeview.
+        """Formats a VSCP message as a treeview row dict.
 
-        Processes the message attributes (timestamp, direction, node ID, class/type names)
-        and parses detailed data payload descriptions if available.
+        Columns: timestamp, dir, node ID (hardcoded in arrows),
+        priority, class, type, hex data (or '' when dataLen is 0).
 
         Args:
-            msg (dict): The VSCP message dictionary.
+            msg: VSCP message dict (timestamp, dir, nickName,
+                isHardCoded, priority/class/type names, data, dataLen).
 
         Returns:
-            list: A list of dictionaries, where each dictionary contains 'values' (row columns)
-                  and 'tags' (styling information) for the UI component.
+            list: Row dicts with 'values' columns for the UI component.
         """
         node_id = f"0x{msg['nickName']:02X}"
         if msg['isHardCoded'] is True:

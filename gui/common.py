@@ -13,6 +13,7 @@ and references to main UI handles.
 
 
 import sys
+from typing import Callable
 
 
 _set_scan_widget_state_cb: object = None
@@ -23,34 +24,34 @@ _filter_blocking_observers = []
 _auto_discovery_enabled: bool = False
 
 
-def add_progress_observer(observer) -> None:
+def add_progress_observer(observer: Callable[[float], None]) -> None:
     """
     Registers a callback function to observe scan or operation progress.
 
     Args:
-        observer (callable): A function that accepts a float (0.0 to 1.0).
+        observer: A function that accepts a float (0.0 to 1.0).
     """
     if callable(observer):
         _progress_observers.append(observer)
 
 
-def update_progress(progress_val) -> None:
+def update_progress(progress_val: float) -> None:
     """
     Notifies all registered observers of the current progress.
 
     Args:
-        progress_val (float): Progress value between 0.0 and 1.0.
+        progress_val: Progress value between 0.0 and 1.0.
     """
     for observer in _progress_observers:
         observer(progress_val)
 
 
-def add_set_state_callback(callback) -> None:
+def add_set_state_callback(callback: Callable[[str], None]) -> None:
     """
     Registers a callback function to update the scan widget state.
 
     Args:
-        callback (callable): The function to call when the scan state changes.
+        callback: The function to call when the scan state changes.
     """
     if callable(callback):
         global _set_scan_widget_state_cb # pylint: disable=global-statement
@@ -68,12 +69,12 @@ def call_set_scan_widget_state(state) -> None:
         _set_scan_widget_state_cb(state)
 
 
-def add_neighbours_handle(handle) -> None:
+def add_neighbours_handle(handle: object) -> None:
     """
     Stores a reference to the neighbours UI component handle.
 
     Args:
-        handle (object): The neighbours UI object.
+        handle: The neighbours UI object.
     """
     if isinstance(handle, object):
         global _neighbours_handle # pylint: disable=global-statement
@@ -90,12 +91,12 @@ def neighbours_handle() -> object:
     return _neighbours_handle
 
 
-def add_event_info_handle(handle) -> None:
+def add_event_info_handle(handle: object) -> None:
     """
     Stores a reference to the event info UI component handle.
 
     Args:
-        handle (object): The event info UI object.
+        handle: The event info UI object.
     """
     if isinstance(handle, object):
         global _event_info_handle # pylint: disable=global-statement
@@ -112,12 +113,12 @@ def event_info_handle() -> object:
     return _event_info_handle
 
 
-def add_filter_blocking_observer(callback):
+def add_filter_blocking_observer(callback: Callable[[bool], None]):
     """
     Register a callback to be notified when filters should be blocked/unblocked.
 
     Args:
-        callback (callable): Function to call with boolean block state.
+        callback: Function to call with boolean block state.
     """
     _filter_blocking_observers.append(callback)
 
@@ -136,20 +137,26 @@ def call_set_filter_blocking(block: bool):
 def set_auto_discovery(enabled: bool) -> None:
     """
     Sets the state of the auto-discovery feature.
+
+    Args:
+        enabled: True to enable passive node discovery.
     """
     global _auto_discovery_enabled # pylint: disable=global-statement
     _auto_discovery_enabled = enabled
 
 
 def is_auto_discovery_enabled() -> bool:
-    """
-    Checks if auto-discovery is enabled.
-    """
+    """Checks if auto-discovery is enabled."""
     return _auto_discovery_enabled
 
 
 def set_app_icon(window, icon_path: str):
-    """Sets the window icon across different OS."""
+    """Sets the window icon across different OS.
+
+    Args:
+        window: Tk/Toplevel widget to decorate.
+        icon_path: Path to a .ico (Windows) or image file (other OSes).
+    """
     if sys.platform.startswith("win"):
         window.iconbitmap(icon_path)
     else:

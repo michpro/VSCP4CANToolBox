@@ -8,6 +8,7 @@ Change Node ID dialog module for the VSCP application.
 
 
 import os
+from typing import Callable
 import customtkinter as ctk
 from CTkMessagebox import CTkMessagebox
 import vscp
@@ -20,14 +21,14 @@ class ChangeNodeId(ctk.CTkToplevel): # pylint: disable=too-many-instance-attribu
 
     Provides a modal dialog to input a new Node ID in hexadecimal format.
     """
-    def __init__(self, parent, current_id, callback):
+    def __init__(self, parent, current_id: int, callback: Callable[[int, int], None]):
         """
         Initialize the ChangeNodeId.
 
         Args:
             parent: The parent widget.
-            current_id (int): The current node ID.
-            callback (func): Function to call with (old_id, new_id) on success.
+            current_id: The current node ID.
+            callback: Function to call with (old_id, new_id) on success.
         """
         super().__init__(parent)
         self.callback = callback
@@ -79,11 +80,22 @@ class ChangeNodeId(ctk.CTkToplevel): # pylint: disable=too-many-instance-attribu
         self.btn_ok = ctk.CTkButton(self.frame_buttons, text="OK", width=90, command=self._on_ok)
         self.btn_ok.grid(row=0, column=0, padx=(10, 20), sticky="e")
 
-        self.btn_cancel = ctk.CTkButton(self.frame_buttons, text="Cancel", width=90, command=self.destroy) # pylint: disable=line-too-long
+        self.btn_cancel = ctk.CTkButton(self.frame_buttons, text="Cancel", width=90, command=self._close)
         self.btn_cancel.grid(row=0, column=1, padx=(20, 10), sticky="w")
 
         self.transient(parent)
         self.grab_set()
+        # The X button bypasses _close: release the grab or Tk drops clicks.
+        self.protocol("WM_DELETE_WINDOW", self._close)
+
+
+    def _close(self):
+        """Releases the grab and destroys the dialog."""
+        try:
+            self.grab_release()
+        except Exception:  # noqa: BLE001 — no grab held, safe to ignore
+            pass
+        self.destroy()
 
 
     def _set_focus(self):
@@ -96,7 +108,11 @@ class ChangeNodeId(ctk.CTkToplevel): # pylint: disable=too-many-instance-attribu
 
 
     def _format_input(self, _):
-        """Format input to hex style (e.g., 0x01)."""
+        """Format input to hex style (e.g., 0x01).
+
+        Args:
+            _: Tk validate hook argument (unused; reads the entry variable).
+        """
         input_str = self.new_id_var.get()
         if input_str.lower().startswith('0x'):
             self.new_id_var.set(input_str[:2].lower() + input_str[2:].upper())
@@ -105,7 +121,14 @@ class ChangeNodeId(ctk.CTkToplevel): # pylint: disable=too-many-instance-attribu
     def _validate_input(self, input_str):
         """
         Validate input range (0-254) and hex format.
+
         Also prevents deletion of the '0x' prefix.
+
+        Args:
+            input_str: Proposed entry content.
+
+        Returns:
+            bool: True when the keystroke may land.
         """
         # Block removal of '0x'
         if not input_str.lower().startswith('0x'):
@@ -148,6 +171,6 @@ class ChangeNodeId(ctk.CTkToplevel): # pylint: disable=too-many-instance-attribu
 
             if self.callback:
                 self.callback(self.current_id, new_id)
-            self.destroy()
+            self._close()
         except ValueError:
             pass

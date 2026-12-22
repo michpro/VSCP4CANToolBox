@@ -19,6 +19,7 @@ import customtkinter as ctk
 import vscp
 from .common import set_app_icon
 from .tooltip import ToolTip
+from gui.filter_match import match_any
 
 
 class MessageFilters(ctk.CTkToplevel): # pylint: disable=too-many-instance-attributes
@@ -180,7 +181,11 @@ class MessageFilters(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
 
 
     def _on_class_change(self, selected_class):
-        """Update the types checkboxes based on selected class."""
+        """Update the types checkboxes based on selected class.
+
+        Args:
+            selected_class: VSCP class name (or the "any" label).
+        """
         # Clear existing checkboxes
         for widget in self.scroll_types.winfo_children():
             widget.destroy()
@@ -228,7 +233,14 @@ class MessageFilters(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
     def _parse_node_ids(self, text):
         """
         Parse text input into set of hex strings '0xXX'.
+
         Supports single values and ranges (e.g. '1-5', '0x10-0x20').
+
+        Args:
+            text: Comma/space separated ids or ranges.
+
+        Returns:
+            set | None: Hex strings, or None for "all nodes".
         """
         if not text.strip():
             return None # All nodes
@@ -421,51 +433,18 @@ class MessageFilters(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
 
 
     def apply_filter(self):
-        """
-        Compile and apply the filter lambda based on active rules.
-        """
+        """Compiles active rules into a filter over the treeview rows."""
         # Capture current rules in local scope
         rules = list(self.active_rules)
 
         def condition(_text, values):
+            """Row predicate: True when the row matches at least one rule.
+
+            Args:
+                _text: Row text (unused; rules match on values).
+                values: Row column values.
             """
-            Filter condition callback.
-            values indices: 2=NodeID, 3=Priority, 4=Class, 5=Type
-            Logic: Return True if message matches AT LEAST ONE rule.
-            """
-            if not rules:
-                return True # No rules = allow everything
-
-            msg_node = values[2]
-            msg_prio = values[3]
-            msg_class = values[4]
-            msg_type = values[5]
-
-            for rule in rules:
-                # 1. Check Node ID
-                if rule['nodes'] is not None:
-                    if msg_node not in rule['nodes']:
-                        continue # Rule mismatch, try next rule
-
-                # 2. Check Priority
-                if msg_prio not in rule['priorities']:
-                    continue
-
-                # 3. Check Class
-                if rule['class'] is not None:
-                    if msg_class != rule['class']:
-                        continue
-
-                    # 4. Check Type (Only if class matches)
-                    if rule['types']: # If set is not empty, we require a match
-                        if msg_type not in rule['types']:
-                            continue
-
-                # If we reached here, the message satisfies ALL conditions of this rule
-                return True
-
-            # Message did not match any rule
-            return False
+            return match_any(values, rules)
 
         self.treeview.filter_view(condition)
 
@@ -473,6 +452,7 @@ class MessageFilters(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
     def clear_filter(self):
         """
         Remove the filter from the treeview to show all messages.
+
         Does NOT clear the defined rules or UI state, allowing re-enable them.
         """
         self.treeview.clear_filters()
@@ -481,6 +461,7 @@ class MessageFilters(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
     def block_all(self):
         """
         Block all messages in the treeview.
+
         Does NOT clear the defined rules or UI state, allowing restore the previous filter.
         """
         self.treeview.filter_view(lambda t, v: False)

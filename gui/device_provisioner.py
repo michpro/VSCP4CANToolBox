@@ -18,9 +18,7 @@ from .common import set_app_icon
 
 
 class DeviceProvisioner(ctk.CTkToplevel): # pylint: disable=too-many-instance-attributes
-    """
-    A dialog window for setting parameters for the Drop Nickname / Reset Device command.
-    """
+    """A dialog window for setting parameters for the Drop Nickname / Reset Device command."""
 
     def __init__(self, parent: ctk.CTk, node_id: int, callback: Callable):
         # pylint: disable=line-too-long
@@ -30,8 +28,8 @@ class DeviceProvisioner(ctk.CTkToplevel): # pylint: disable=too-many-instance-at
         Args:
             parent: The parent widget/window.
             node_id: The ID of the VSCP node being targeted.
-            callback: Function to call upon confirmation.
-                      Signature: (node_id, reset, defaults, idle, wait_time)
+            callback: Function to call upon confirmation; receives
+                      (node_id, reset, defaults, idle, wait_time).
         """
         super().__init__(parent)
         self.callback = callback
@@ -57,6 +55,8 @@ class DeviceProvisioner(ctk.CTkToplevel): # pylint: disable=too-many-instance-at
         # Make modal
         self.transient(parent)
         self.grab_set()
+        # The X button bypasses _close: release the grab or Tk drops clicks.
+        self.protocol("WM_DELETE_WINDOW", self._close)
 
         # --- Layout ---
         self.main_frame = ctk.CTkFrame(self, fg_color='transparent')
@@ -96,17 +96,33 @@ class DeviceProvisioner(ctk.CTkToplevel): # pylint: disable=too-many-instance-at
         self.frame_buttons.pack(side="bottom", fill="x", pady=(10, 20), padx=20)
 
         self.btn_cancel = ctk.CTkButton(self.frame_buttons, text="Cancel", fg_color="transparent", border_width=1,
-                                        width=100, text_color=("gray10", "#DCE4EE"), command=self.destroy)
+                                        width=100, text_color=("gray10", "#DCE4EE"), command=self._close)
         self.btn_cancel.pack(side="left", expand=True, padx=5)
 
         self.btn_execute = ctk.CTkButton(self.frame_buttons, text="Execute", width=100, command=self._on_execute)
         self.btn_execute.pack(side="right", expand=True, padx=5)
 
 
+    def _close(self):
+        """Releases the grab and destroys the dialog."""
+        try:
+            self.grab_release()
+        except Exception:  # noqa: BLE001 — no grab held, safe to ignore
+            pass
+        self.destroy()
+
+
     def _validate_wait_time(self, new_value: str) -> bool:
         """
         Validates the wait time entry.
+
         Allows only digits and ensures the value is within 0-255 (byte range).
+
+        Args:
+            new_value: Proposed entry content (%P).
+
+        Returns:
+            bool: True when the keystroke may land.
         """
         if new_value == "":
             return True
@@ -131,7 +147,7 @@ class DeviceProvisioner(ctk.CTkToplevel): # pylint: disable=too-many-instance-at
                 self.var_idle.get(),
                 wait_time
             )
-            self.destroy()
+            self._close()
         except ValueError:
             # Should be prevented by validation, but safe fallback
             pass

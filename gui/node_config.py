@@ -2,9 +2,9 @@
 Node Configuration Module.
 
 This module provides the `NodeConfiguration` class, which creates a separate window
-(Toplevel) for configuring a specific VSCP node. It allows viewing module information,
-register details in a treeview, and potentially modifying settings (currently primarily
-viewing capabilities implemented).
+(Toplevel) for configuring a specific VSCP node. It allows viewing module information
+and editing the node through the Registers, Remote Variables and Decision Matrix
+tabs (the Files block is not implemented yet).
 
 @file node_config.py
 @copyright SPDX-FileCopyrightText: Copyright 2024-2026 by Michal Protasowicki
@@ -16,10 +16,12 @@ import os
 import customtkinter as ctk
 import vscp
 from .tab_registers import RegistersTab
+from .tab_remote_vars import RemoteVarsTab
+from .tab_dm import DMTab
 from .info_widget import ScrollableInfoTable
 
 
-def new_tag_config(self, tagName, **kwargs): # pylint: disable=invalid-name
+def new_tag_config(self, tagName: str, **kwargs): # pylint: disable=invalid-name
     """
     Workaround wrapper for the internal Textbox tag_config method.
 
@@ -27,9 +29,8 @@ def new_tag_config(self, tagName, **kwargs): # pylint: disable=invalid-name
     parameter handling in customtkinter's wrapper.
 
     Args:
-        self: The CTkTextbox instance.
-        tagName (str): The name of the tag.
-        **kwargs: Configuration options for the tag.
+        tagName: The name of the tag.
+        kwargs: Configuration options for the tag.
 
     Returns:
         The result of the underlying Tkinter text widget's tag_config call.
@@ -47,7 +48,7 @@ class NodeConfiguration: # pylint: disable=too-many-instance-attributes, too-few
 
     Displays a Toplevel window showing registers for a specific node ID and GUID.
     Includes an info panel with module details and a tabbed configuration panel
-    (currently focused on registers).
+    (Registers, Remote Variables, Decision Matrix; Files not implemented yet).
     """
 
     def __init__(self, parent, node_id: int, guid: str):
@@ -59,8 +60,8 @@ class NodeConfiguration: # pylint: disable=too-many-instance-attributes, too-few
 
         Args:
             parent: The parent widget (Application instance).
-            node_id (int): The nickname ID of the node to configure.
-            guid (str): The GUID of the node as a string.
+            node_id: The nickname ID of the node to configure.
+            guid: The GUID of the node as a string.
         """
         super().__init__()
         self.window = ctk.CTkToplevel(parent)
@@ -169,7 +170,7 @@ class InfoPanel(ctk.CTkFrame): # pylint: disable=too-many-ancestors
         Populates the ScrollableInfoTable with module information.
 
         Args:
-            data (dict): Dictionary containing module information.
+            data: Dictionary containing module information.
         """
         rows = []
         if data:
@@ -200,16 +201,16 @@ class ConfigPanel(ctk.CTkFrame): # pylint: disable=too-many-ancestors
     """
     Main configuration panel containing tabs for different settings categories.
 
-    Manages tabs like 'Registers', 'Remote Variables', 'Decision Matrix', etc.
-    Currently, only the 'Registers' tab is fully initialized.
+    Registers, Remote Variables and Decision Matrix are live tabs; Files is a
+    placeholder (UNIMPLEMENTED label) until the file block is implemented.
     """
 
     def __init__(self, parent, node_id: int):
         """
         Initializes the ConfigPanel.
 
-        Sets up the Tabview and creates the RegisterTab. Adds placeholders for
-        unimplemented tabs.
+        Sets up the Tabview, creates the Registers, Remote Variables and
+        Decision Matrix tabs, and leaves a placeholder for Files.
 
         Args:
             parent: The parent widget.
@@ -226,9 +227,15 @@ class ConfigPanel(ctk.CTkFrame): # pylint: disable=too-many-ancestors
         labels = []
         for idx, tab in enumerate(self.tabs_names):
             self.tabs.append(self.widget.add(tab))
-            if 0 < idx:
+            if 3 <= idx:
                 labels.append(ctk.CTkLabel(self.widget.tab(tab), text='UNIMPLEMENTED',
                                            font=('TkDefaultFont', 22, 'bold'), pady=40).pack())
         self.widget.set(self.tabs_names[0])
 
         self.registers = RegistersTab(self.widget.tab(self.tabs_names[0]), self.node_id)
+        self.remote_vars = RemoteVarsTab(self.widget.tab(self.tabs_names[1]), self.node_id,
+                                         registers_tab=self.registers)
+        self.dm = DMTab(self.widget.tab(self.tabs_names[2]), self.node_id)
+        # Register and remote-var tabs share one snapshot (both directions).
+        self.registers.remote_vars_tab = self.remote_vars
+        self.remote_vars.registers_tab = self.registers

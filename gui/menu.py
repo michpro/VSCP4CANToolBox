@@ -1,28 +1,22 @@
 """
 Application Menu Module.
 
-This module defines the main application menu bar using CTkMenuBar.
-It handles file and settings menu options and their associated commands,
-such as exiting the application.
+Menu bar with File and Settings cascades.
 
 @file menu.py
 @copyright SPDX-FileCopyrightText: Copyright 2024-2026 by Michal Protasowicki
 @license SPDX-License-Identifier: MIT
 """
 
-# import customtkinter as ctk
 from CTkMenuBar import CTkMenuBar, CustomDropdownMenu
 
-class Menu: # pylint: disable=too-few-public-methods
-    """
-    Manages the main menu bar for the application.
+from gui.preferences import PreferencesWindow
 
-    Creates 'File' and 'Settings' menus with dropdown options.
-    """
+class Menu: # pylint: disable=too-few-public-methods
+    """Main menu bar."""
 
     def __init__(self, parent):
-        """
-        Initializes the Menu instance.
+        """Builds File and Settings cascades.
 
         Args:
             parent: The parent widget (typically the main Application window).
@@ -39,16 +33,18 @@ class Menu: # pylint: disable=too-few-public-methods
         dropdown_file.add_option(option="Exit", command=self.exit_app)
 
         dropdown_settings = CustomDropdownMenu(widget=entry_settings, corner_radius=0)
-        dropdown_settings.add_option(option="Preferences")
+        dropdown_settings.add_option(option="Preferences",
+                                     command=self.open_preferences)
         dropdown_settings.add_option(option="Update")
 
         self.menu = menu
 
 
-    def exit_app(self):
-        """
-        Closes the application.
+    def open_preferences(self):
+        """Opens the Preferences window."""
+        PreferencesWindow(self.parent)
 
-        Destroys the parent window.
-        """
+
+    def exit_app(self):
+        """Closes the application."""
         self.parent.destroy()

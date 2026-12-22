@@ -30,6 +30,10 @@ class HttpRequestHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, format, *args): # pylint: disable=redefined-builtin
         """
         Overrides log_message to suppress standard logging to stderr.
+
+        Args:
+            format: printf-style format string (stdlib contract).
+            args: Format arguments.
         """
 
 
@@ -87,9 +91,7 @@ class HttpLocalServer:
 
 
     def start(self):
-        """
-        Starts the HTTP server in a separate daemon thread.
-        """
+        """Starts the HTTP server in a separate daemon thread."""
         self.thread = threading.Thread(None, self._run)
         self.thread.daemon = True
         self.thread.start()

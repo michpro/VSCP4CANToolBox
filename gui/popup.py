@@ -26,6 +26,7 @@ class CTkFloatingWindow(ctk.CTkToplevel): # pylint: disable=too-few-public-metho
                  master=None,
                  corner_radius=15,
                  border_width=1,
+                 close_on_release=True,
                  **kwargs):
         """
         Initialize the floating window.
@@ -34,7 +35,13 @@ class CTkFloatingWindow(ctk.CTkToplevel): # pylint: disable=too-few-public-metho
             master: The parent window.
             corner_radius: Corner radius of the popup frame.
             border_width: Width of the border around the frame.
-            **kwargs: Additional arguments passed to the CTkFrame.
+            close_on_release: When True a mouse release inside the popup
+                dismisses it (menu behaviour). Scrollable content passes
+                False: releasing after a scrollbar drag must keep the
+                popup open so the scrolled-to entry stays pickable.
+            kwargs: Extra CTkFrame options (forwarded to the inner frame).
+
+        The 'False' above is a value of close_on_release, not a parameter.
         """
         super().__init__(takefocus=1)
 
@@ -63,9 +70,10 @@ class CTkFloatingWindow(ctk.CTkToplevel): # pylint: disable=too-few-public-metho
                                   border_width=self.border, **kwargs)
         self.frame.pack(expand=True, fill="both")
 
-        self.master.bind("<Button-1>", lambda event: self._withdraw_off(), add="+") # hide menu when clicked outside
-        self.bind("<Button-1>", lambda event: self._withdraw()) # hide menu when clicked inside
-        self.master.bind("<Configure>", lambda event: self._withdraw()) # hide menu when master window is changed
+        self.master.bind("<Button-1>", lambda event: self._withdraw(), add="+")  # dismiss on outside click
+        if True is close_on_release:
+            self.bind("<ButtonRelease-1>", lambda event: self._withdraw(), add="+")  # dismiss on inside click (release reaches toplevel after the command)
+        self.master.bind("<Configure>", lambda event: self._withdraw())  # dismiss when master moves/resizes
 
         self.resizable(width=False, height=False)
         self.transient(self.master_window)
@@ -81,11 +89,9 @@ class CTkFloatingWindow(ctk.CTkToplevel): # pylint: disable=too-few-public-metho
         self.hidden = True
 
 
-    def _withdraw_off(self):
-        """Hide the window if it is already marked as hidden (helper callback)."""
-        if self.hidden:
-            self.withdraw()
-        self.hidden = True
+    def hide(self):
+        """Hides the popup menu."""
+        self._withdraw()
 
 
     def popup(self, x=None, y=None):
@@ -100,7 +106,14 @@ class CTkFloatingWindow(ctk.CTkToplevel): # pylint: disable=too-few-public-metho
         self.x = x
         self.y = y
         # pylint: enable=attribute-defined-outside-init
-        self.deiconify()
-        self.focus()
+        # Position BEFORE deiconify: a window shown first and moved after
+        # flashes at its old spot on the first open (later opens looked
+        # correct only because the previous position was close).
         self.geometry(f'+{self.x}+{self.y}')
+        self.deiconify()
+        # The window is not mapped yet right after deiconify; focusing it
+        # now is a no-op, so the popup would never take focus and clicks
+        # inside it would not reach its buttons.
+        self.update_idletasks()
+        self.focus_force()
         self.hidden = False

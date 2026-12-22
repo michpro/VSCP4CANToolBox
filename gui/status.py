@@ -123,6 +123,7 @@ class StatusFrame(ctk.CTkFrame): # pylint: disable=too-few-public-methods, too-m
     def _update_available_bitrates(self, interface_key):
         """
         Update the bitrate combo box values based on the selected interface.
+
         Filters out unsupported bitrates (e.g., 83.3 kbps for slcan).
 
         Args:
@@ -162,6 +163,7 @@ class StatusFrame(ctk.CTkFrame): # pylint: disable=too-few-public-methods, too-m
     def _phy_connect_switch(self):
         """
         Toggle the PHY driver connection state (Connect/Disconnect).
+
         Updates the UI elements and enables/disables scanning depending on state.
         """
         if self.phy_connect_is_on:
