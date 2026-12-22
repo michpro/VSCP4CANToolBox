@@ -11,7 +11,7 @@ Provides general-purpose helper functions used across the VSCP package.
 # pylint: disable=line-too-long
 
 
-def search(var, var_key, default_key: str, lst: list):
+def search(var, var_key: str, default_key: str, lst: list):
     """
     Searches a list of dictionaries for a specific value associated with a key.
 
@@ -20,11 +20,12 @@ def search(var, var_key, default_key: str, lst: list):
 
     Args:
         var: The value to search for.
-        var_key (str): The key in the dictionary to check against `var`.
-        default_key (str): The key whose value should be returned if found.
-        lst (list): A list of dictionaries to search.
+        var_key: The key in the dictionary to check against `var`.
+        default_key: The key whose value should be returned if found.
+        lst: A list of dictionaries to search.
 
     Returns:
         The value associated with `default_key` in the matching dictionary, or None.
     """
-    return next((element for element in lst if element[var_key] == var), {default_key: None})[default_key]
+    return next((element for element in lst if element.get(var_key) == var),
+                {}).get(default_key)

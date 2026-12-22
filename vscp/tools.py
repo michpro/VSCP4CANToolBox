@@ -16,8 +16,10 @@ and performing firmware updates over CAN.
 import time
 import datetime
 import asyncio
+from typing import Callable
 from crc import Calculator, Crc16
 from gui.common import update_progress # pylint: disable=no-name-in-module
+from . import message as _message_module
 from .message import Message
 
 
@@ -183,21 +185,51 @@ def is_node_on_list(nickname: int) -> bool:
 
 
 def append_node(node: dict) -> None:
-    """
-    Adds or updates a node in the internal storage.
+    """Adds or updates a node, stamping it with the current monotonic time.
+
+    Args:
+        node: Node record; requires 'id', 'last_seen' is preserved if set.
     """
     if 'id' in node:
+        if 'last_seen' not in node:
+            node['last_seen'] = time.monotonic()
         _nodes[node['id']] = node
+
+
+def touch_node(nickname: int) -> None:
+    """Refreshes the last-seen stamp of a known node.
+
+    Args:
+        nickname: Nickname of the node seen on the bus.
+    """
+    if nickname in _nodes:
+        _nodes[nickname]['last_seen'] = time.monotonic()
+
+
+def remove_node(nickname: int) -> bool:
+    """Removes a single node.
+
+    Args:
+        nickname: Nickname of the node to drop.
+
+    Returns:
+        bool: True when a node was removed, False when unknown.
+    """
+    if nickname in _nodes:
+        del _nodes[nickname]
+        return True
+    return False
 
 
 def update_node_id(old_id: int, new_id: int) -> None:
     """
     Updates the ID of an existing node.
+
     Notifies registered observers about the change.
 
     Args:
-        old_id (int): The current node ID.
-        new_id (int): The new node ID.
+        old_id: The current node ID.
+        new_id: The new node ID.
     """
     if old_id in _nodes:
         node_data = _nodes.pop(old_id)
@@ -209,15 +241,14 @@ def update_node_id(old_id: int, new_id: int) -> None:
 def get_nodes() -> list:
     """
     Retrieves the list of discovered nodes.
+
     Returns a sorted list to maintain compatibility with UI iteration.
     """
     return sorted(list(_nodes.values()), key=lambda x: x['id'])
 
 
 def clear_nodes() -> None:
-    """
-    Clears the internal storage of discovered nodes.
-    """
+    """Clears the internal storage of discovered nodes."""
     _nodes.clear()
 
 
