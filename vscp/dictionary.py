@@ -413,7 +413,7 @@ class Dictionary:
         return search(var, 'class', 'types', self.get()) or []
 
 
-    def parse_data(self, class_id: int, type_id: int, data: list) -> list:
+    def parse_data(self, class_id: int, type_id: int, data: list, display_unit: int = None) -> list:
         """
         Parses raw VSCP data bytes into human-readable descriptions and values.
 
@@ -421,9 +421,13 @@ class Dictionary:
         the Class and Type.
 
         Args:
-            class_id (int): The VSCP Class ID.
-            type_id (int): The VSCP Type ID.
-            data (list): The raw data bytes.
+            class_id: The VSCP Class ID.
+            type_id: The VSCP Type ID.
+            data: The raw data bytes.
+            display_unit: Optional unit id for measurement display. When set
+                and the payload is a measurement with a convertible source
+                unit, the numeric value is converted via vscp.units to this
+                unit. Default None keeps the sender's unit.
 
         Returns:
             list: A list of [description, value] pairs strings.
@@ -439,16 +443,46 @@ class Dictionary:
                 data_type = data_descr['dlc'][idx]['t']
                 data_str = data_descr['dlc'][idx]['d']
                 value_str = self._convert(data_type, data[pos:(pos + data_len)], units)
+                if data_type in ('measdata', 'measdatz') and 1 < data_len:
+                    # Unit text is owned by the coding-byte decode (table +
+                    # overrides), as in the converters below; _convert alone
+                    # has no class/type to resolve it. It goes right after
+                    # the numeric value, before the trailing detail lines.
+                    coding = self._convert_measurecoding([data[pos]], units,
+                                                         class_id, type_id)
+                    if '' != coding['unit']:
+                        split_at = min([i for i in (value_str.find('\n'),
+                                                   value_str.find('\r')) if i >= 0],
+                                       default=len(value_str))
+                        value_str = (value_str[:split_at].rstrip() + ' '
+                                     + coding['unit'] + value_str[split_at:])
+                elif data_type in ('measdatf', 'measdatd'):
+                    # Fixed-size float/double: the MDF carries the unit of the
+                    # measurement in the `uni` map (there is no coding byte).
+                    unit_text = str(units.get(0, '') or '')
+                    if '' == unit_text:
+                        unit_text = self._unit_symbol(class_id, type_id, 0)
+                    value_str += ' ' + unit_text
                 if 0 != len(data) or 'none' == data_type:
+                    if None is not display_unit and data_type in ('measdata', 'measdatz') \
+                            and 1 < len(data[pos:(pos + data_len)]):
+                        if 'measdatz' == data_type:
+                            # The MDF declares 5 value bytes but a CAN frame
+                            # carries up to 8; the plain path decodes the full
+                            # tail, so hand over the same length (the rest of
+                            # the frame) to keep both decodes identical.
+                            value_str = self._convert_zoned_measurement_unit(
+                                type_id, data[pos:], units, display_unit)
+                        else:
+                            value_str = self._convert_measurement_unit(
+                                class_id, type_id, data[pos:(pos + data_len)], units, display_unit)
                     result.append([data_str, value_str])
                 pos += data_len
         return result
 
 
     def _get_data_description(self, class_id: int, type_id: int) -> dict:
-        """
-        Helper to fetch the 'descr' dictionary for a specific class/type.
-        """
+        """Helper to fetch the 'descr' dictionary for a specific class/type."""
         result = search(type_id, 'id', 'descr', self.class_types(class_id))
         if not isinstance(result, dict):
             result = {}
@@ -1228,20 +1262,30 @@ class Dictionary:
         return result
 
 
-    def _convert_measurecoding(self, data: list, units: dict) -> dict:
+    def _convert_measurecoding(self, data: list, units: dict,
+                               class_id: int | None = None,
+                               type_id: int | None = None) -> dict:
         """
         Parses the measurement coding byte.
 
+        The unit label comes from the unit table (vscp.units.unit_info,
+        overrides applied) when class_id/type_id are given; the dictionary
+        `units` map only supplies non-text metadata (a data type such as
+        {'t': 'dtime2'}) and is the fallback for callers without ids.
+
         Args:
-            data (list): Data bytes (coding byte is at index 0).
-            units (dict): Dictionary of units for the measurement type.
+            data: Data bytes (coding byte is at index 0).
+            units: Dictionary of units for the measurement type.
+            class_id: VSCP class id of the payload (enables the table lookup).
+            type_id: VSCP type id of the payload.
 
         Returns:
             dict: parsed coding details (dataType, unit, sensorIndex).
         """
         result = {'dataType':       'raw',
                   'unit':           '',
-                  'sensorIndex':    0}
+                  'sensorIndex':    0,
+                  'raw_unit_id':    None}
         if 1 == len(data):
             formats = {
                 0x00:   'bits',
@@ -1256,24 +1300,114 @@ class Dictionary:
             try:
                 val = int(data[0])
                 result['sensorIndex'] = val & 0x07
-                unit = units[(val >> 3) & 0x03] if (val >> 3) & 0x03 in units else ''
+                result['raw_unit_id'] = (val >> 3) & 0x03
+                unit = units[result['raw_unit_id']] if result['raw_unit_id'] in units else ''
                 if isinstance(unit, dict):
                     result['unit'] = unit['u'] if 'u' in unit else ''
                     data_type = unit['t'] if 't' in unit else 'unknown'
                 else:
                     result['unit'] = unit
                     data_type = formats[(val >> 5) & 0x07]
+                if None is not class_id and None is not type_id \
+                        and None is not result['raw_unit_id']:
+                    # The table replaces the dictionary text (it is the single
+                    # source for symbols), but an empty table symbol keeps the
+                    # dictionary fallback: an entry type has no unit at all.
+                    table_symbol = self._unit_symbol(class_id, type_id,
+                                                     result['raw_unit_id'])
+                    if '' != table_symbol:
+                        result['unit'] = table_symbol
                 result['dataType'] = data_type
             except (ValueError, KeyError):
                 pass
         return result
 
 
-    def _convert_measurement_data(self, data: list, units: dict) -> str:
-        """Converts general measurement data."""
+    def _unit_symbol(self, class_id: int, type_id: int, unit_id: int) -> str:
+        """Unit label from the generated table; '' when unavailable.
+
+        Class 65 (zoned measurements) mirrors the class-10 unit numbering,
+        so its lookup goes through class 10. Import failures (standalone
+        dictionary load without the vscp package) fall back to ''.
+
+        Args:
+            class_id: VSCP class id.
+            type_id: VSCP type id.
+            unit_id: Raw unit id from the coding byte.
+
+        Returns:
+            str: Display symbol (overrides applied) or ''.
+        """
+        result = ''
+        try:
+            units_mod = self._load_units_module()
+            lookup_class = 10 if 65 == class_id else class_id
+            try:
+                result = str(units_mod.unit_info(lookup_class, type_id, unit_id)
+                             .get('symbol', '') or '')
+            except KeyError:
+                # MEASUREMENT64 / MEASUREMENT32 / SETVALUEZONE (60, 70, 85...)
+                # reuse the class-10 type numbering.
+                if 10 != lookup_class:
+                    result = str(units_mod.unit_info(10, type_id, unit_id)
+                                 .get('symbol', '') or '')
+        except (KeyError, ImportError, AttributeError):
+            pass
+        return result
+
+
+    def _load_units_module(self):
+        """Imports vscp.units without the GUI package (standalone test loads).
+
+        The dictionary is exec-loaded in tests without its package, so the
+        regular `from . import units` may fail. Fallback: load units.py by
+        path (same directory) and units_generated.py next to it.
+        """
+        try:
+            from . import units as units_mod
+        except ImportError:
+            import importlib.util as _ilu
+            import sys as _sys
+            from pathlib import Path as _Path
+            here = _Path(__file__).resolve().parent
+            if 'vscp_units_generated' not in _sys.modules:
+                spec = _ilu.spec_from_file_location(
+                    'vscp_units_generated', str(here / 'units_generated.py'))
+                gen = _ilu.module_from_spec(spec)
+                _sys.modules['vscp_units_generated'] = gen
+                spec.loader.exec_module(gen)
+            if 'vscp_units' not in _sys.modules:
+                spec = _ilu.spec_from_file_location(
+                    'vscp_units', str(here / 'units.py'))
+                units_mod = _ilu.module_from_spec(spec)
+                _sys.modules['vscp_units'] = units_mod
+                spec.loader.exec_module(units_mod)
+            units_mod = _sys.modules['vscp_units']
+        return units_mod
+
+
+    def _convert_measurement_data(self, data: list, units: dict,
+                                  class_id: int | None = None,
+                                  type_id: int | None = None) -> str:
+        """Converts general measurement data.
+
+        Coding byte 0 is the unit/index descriptor; the rest is the value.
+        The result also carries the sensor index, because general
+        measurements may be multi-sensor. Returns 'CONVERSION ERROR'
+        when the payload is too short or the coding is unknown.
+
+        Args:
+            data: Measurement bytes (coding byte first).
+            units: Unit metadata from the dictionary.
+            class_id: VSCP class id, so the unit label resolves through the table.
+            type_id: VSCP type id.
+
+        Returns:
+            str: Decoded value with unit and sensor index.
+        """
         result = 'CONVERSION ERROR'
         if 1 < len(data):
-            coding = self._convert_measurecoding([data[0]], units)
+            coding = self._convert_measurecoding([data[0]], units, class_id, type_id)
             try:
                 result = self._convert(coding['dataType'], data[1:], {})
                 result += (' ' + coding['unit']) if '' != coding['unit'] else ''
@@ -1281,20 +1415,91 @@ class Dictionary:
             except KeyError:
                 pass
         return result
+    def _convert_measurement_unit(self, class_id: int, type_id: int, data: list, units: dict, display_unit: int) -> str:
+        """Converts a measurement payload to the requested display unit.
+
+        Args:
+            class_id: VSCP class id of the payload.
+            type_id: VSCP type id.
+            data: Measurement bytes (coding byte first).
+            units: Unit metadata from the dictionary.
+            display_unit: Target unit id.
+
+        Returns:
+            str: Plain decoded value, or the converted value with the
+            target symbol when the unit is convertible.
+        """
+        units_mod = self._load_units_module()
+        result = self._convert_measurement_data(data, units, class_id, type_id)
+        try:
+            coding = self._convert_measurecoding([data[0]], units, class_id, type_id)
+            src_unit = coding.get('raw_unit_id', None)
+            if None is src_unit or src_unit == display_unit:
+                return result
+            numeric = self._convert(coding['dataType'], data[1:], {})
+            value = float(numeric)
+            converted = units_mod.convert(value, class_id, type_id, src_unit, display_unit)
+            info = units_mod.unit_info(class_id, type_id, display_unit)
+            result = ('%g %s' % (converted, info['symbol'])).rstrip()
+            result += os.linesep + f"{'Sensor index':<{MULTILINE_INDENT}}" + str(coding['sensorIndex'])
+        except (KeyError, ValueError):
+            pass
+        return result
+
+
+    def _convert_zoned_measurement_unit(self, type_id: int, data: list, units: dict, display_unit: int) -> str:
+        """Converts a class-65 payload via the class-10 unit table.
+
+        Args:
+            type_id: VSCP type id (class-65 numbering mirrors class 10).
+            data: Payload after [index, zone, subzone] (coding byte first).
+            units: Unit metadata from the dictionary.
+            display_unit: Target unit id.
+
+        Returns:
+            str: Plain decoded value, or the converted value with the
+            target symbol when the unit is convertible.
+        """
+        units_mod = self._load_units_module()
+        result = self._convert_measurement_zoned_data(data, units)
+        try:
+            coding = self._convert_measurecoding([data[0]], units, 65, type_id)
+            src_unit = coding.get('raw_unit_id', None)
+            info = units_mod.unit_info(10, type_id, display_unit)
+            if None is src_unit or src_unit == display_unit:
+                # Already in the requested unit: still show the symbol, the
+                # plain path does (raw value alone hid 'psi'/'km/h').
+                return ('%s %s' % (result.splitlines()[0], info['symbol'])).rstrip()
+            numeric = float(self._convert(coding['dataType'], data[1:], {}))
+            converted = units_mod.convert(numeric, 10, type_id, src_unit, display_unit)
+            result = ('%g %s' % (converted, info['symbol'])).rstrip()
+        except (KeyError, ValueError, AttributeError):
+            pass
+        return result
 
 
     def _convert_measurement_zoned_data(self, data: list, units: dict) -> str:
-        """Converts zoned measurement data (assumes normalized int)."""
+        """Converts zoned measurement data.
+
+        Same value bytes as the plain measurement, without the sensor-index
+        line: the zoned header is carried by separate dlc entries.
+
+        Args:
+            data: measdatz slice (coding byte + value bytes).
+            units: Unit metadata from the dictionary.
+
+        Returns:
+            str: Decoded value with its unit.
+        """
         result = 'CONVERSION ERROR'
-        if 2 <= len(data):
-            coding = self._convert_measurecoding([0x80], units) # coding: normalized int; unit: default
+        if 1 < len(data):
+            coding = self._convert_measurecoding([data[0]], units)
             try:
-                result = self._convert(coding['dataType'], data[:5], {})
+                result = self._convert(coding['dataType'], data[1:], {})
                 result += (' ' + coding['unit']) if '' != coding['unit'] else ''
             except KeyError:
                 pass
         return result
-
 
     def _convert_measurement_32_data(self, data: list, units: dict) -> str:
         """Converts 32-bit float measurement data."""
@@ -1502,25 +1707,32 @@ def modify_dictionary(input_defs: list, option: str) -> list:
     or changing number formats).
 
     Args:
-        input_defs (list): The original list of type definitions.
-        option (str): The modification to apply ('addZone', 'float', 'double').
+        input_defs: The original list of type definitions.
+        option: The modification to apply ('addZone', 'float', 'double').
 
     Returns:
         list: The modified list of type definitions.
     """
     options = { 'none':    {'type_from':   '',
                             'type_to':     '',
+                            'keep_value_len': False,
                             'dlc_ins':     {}},
                 'addZone': {'type_from':    'measdata',
                             'type_to':      'measdatz',
+                            # The value field keeps its full length (8): the
+                            # zoned header is prepended, the frame is still one
+                            # CAN payload and the mantissa must not be cut.
+                            'keep_value_len': True,
                             'dlc_ins':     {0: {'l': 1, 't': 'hexint', 'd': 'User specified'},
                                             1: {'l': 1, 't': 'hexint', 'd': 'Zone'},
                                             2: {'l': 1, 't': 'hexint', 'd': 'SubZone'}}},
                 'float':   {'type_from':    'measdata',
                             'type_to':      'measdatf',
+                            'keep_value_len': False,
                             'dlc_ins':     {}},
                 'double':  {'type_from':    'measdata',
                             'type_to':      'measdatd',
+                            'keep_value_len': False,
                             'dlc_ins':     {}}}
     if not option in options:
         option = 'none'
@@ -1532,7 +1744,7 @@ def modify_dictionary(input_defs: list, option: str) -> list:
         if not 'dlc' in descr: continue # pylint: disable=multiple-statements
         dlc = descr['dlc']
         for pos in range(len(dlc)): # pylint: disable=consider-using-enumerate
-            if 'l' in dlc[pos]:
+            if 'l' in dlc[pos] and True is not options[option].get('keep_value_len'):
                 dlc[pos]['l'] = dlc[pos]['l'] - pos_move
             if 't' in dlc[pos] and options[option]['type_from'] == dlc[pos]['t']:
                 dlc[pos]['t'] = options[option]['type_to']
