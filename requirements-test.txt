@@ -1,0 +1,7 @@
+# Test-only dependencies for VSCP4CANToolBox.
+# Runtime deps live in requirements.txt.
+# Install: .venv\Scripts\pip.exe install -r requirements.txt -r requirements-test.txt
+pytest
+opencv-python
+pydocstyle
+interrogate
