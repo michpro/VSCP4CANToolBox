@@ -24,6 +24,8 @@ from .common import add_event_info_handle, event_info_handle, neighbours_handle,
 from .popup import CTkFloatingWindow
 from .message_filters import MessageFilters
 from .message_actions import MessageActions
+from gui.discovery import classify_rows
+from gui.stale_sweep import sweep_step
 
 
 class Messages(ctk.CTkFrame): # pylint: disable=too-many-ancestors
@@ -78,12 +80,23 @@ class Messages(ctk.CTkFrame): # pylint: disable=too-many-ancestors
         self.dropdown_bt_save_log = ctk.CTkButton(self.dropdown.frame, border_spacing=0, corner_radius=0,
                                                   text="Save log to file", command=self._save_log)
         self.dropdown_bt_save_log.pack(expand=True, fill="x", padx=0, pady=0)
+        self.dropdown_bt_load_log = ctk.CTkButton(self.dropdown.frame, border_spacing=0, corner_radius=0,
+                                                  text="Load log from file", command=self._load_log)
+        self.dropdown_bt_load_log.pack(expand=True, fill="x", padx=0, pady=0)
         vscp.add_node_id_observer(self.update_node_id)
+        # First sweep starts after one interval; each cycle re-arms itself.
+        from gui import app_settings as _settings
+        self.after(int(_settings.get_sweep_interval_s() * 1000),
+                   self._sweep_stale_nodes)
         # pylint: enable=line-too-long
 
 
     def add_message_insert_observer(self, callback):
-        """Add callback to be executed when a new message is inserted."""
+        """Add callback to be executed when a new message is inserted.
+
+        Args:
+            callback: Callable receiving no arguments; ignored if not callable.
+        """
         if callable(callback):
             self._message_insert_observers.append(callback)
 
@@ -94,6 +107,9 @@ class Messages(ctk.CTkFrame): # pylint: disable=too-many-ancestors
 
         Extracts data from the selected row and sends it to the event info
         handler for decoding and display.
+
+        Args:
+            _: Tk selection event (unused; reads the current selection).
         """
         values = []
         selected_rows = self.messages.treeview.selection()
@@ -123,48 +139,31 @@ class Messages(ctk.CTkFrame): # pylint: disable=too-many-ancestors
 
         # Auto-discovery logic
         if is_auto_discovery_enabled(): # pylint: disable=too-many-nested-blocks
-            for item in row_data:
-                try:
-                    values = item.get('values', [])
-                    if len(values) >= 7:
-                        # Extract message details based on column index
-                        # 2: Node ID, 4: Class Name, 5: Type Name
-                        node_id_str = values[2]
-                        class_name = str(values[4]).upper()
-                        type_name = str(values[5]).upper()
-
-                        # Check triggers:
-                        # 1. NEW_NODE_ONLINE (Type 6)
-                        # 2. NODE_HEARTBEAT (Type 9)
-                        # 3. WHO_IS_THERE_RESPONSE (Type 31) - Indicates node is responding to probes # pylint: disable=line-too-long
-                        is_new_node = ('PROTOCOL' in class_name and 'NEW_NODE_ONLINE' in type_name)
-                        is_heartbeat = ('INFORMATION' in class_name and 'NODE_HEARTBEAT' in type_name) # pylint: disable=line-too-long
-                        is_probe_response = ('PROTOCOL' in class_name and 'WHO_IS_THERE_RESPONSE' in type_name) # pylint: disable=line-too-long
-
-                        if is_new_node or is_heartbeat or is_probe_response:
-                            try:
-                                node_id = int(node_id_str, 16)
-                                controller_id = vscp.get_this_node_nickname()
-
-                                # Check conditions to trigger discovery:
-                                # Only if Node is NOT the controller itself and NOT in the list
-                                if node_id != controller_id and not vscp.is_node_on_list(node_id) and node_id not in self._discovery_pending: # pylint: disable=line-too-long
-                                    self._discovery_pending.add(node_id)
-                                    # SCHEDULE DISCOVERY WITH DELAY
-                                    # Instead of running immediately, we wait 200ms.
-                                    # This allows the message feeder to flush current messages (like pending responses) # pylint: disable=line-too-long
-                                    # to the GUI before get_node_info takes exclusive control of the bus. # pylint: disable=line-too-long
-                                    self.after(200, self._start_async_discovery, node_id)
-                            except ValueError:
-                                pass # Invalid Node ID format
-                except (IndexError, AttributeError):
-                    pass
+            controller_id = vscp.get_this_node_nickname()
+            known = {node.get('id') for node in vscp.get_nodes()}
+            actions = classify_rows(row_data, controller_id, known,
+                                    self._discovery_pending)
+            for action in actions:
+                if 'touch' == action.kind:
+                    try:
+                        vscp.touch_node(action.node_id)
+                    except AttributeError:
+                        pass  # package without sweep API (mixed versions)
+                elif 'discover' == action.kind:
+                    # Delayed 200 ms so the feeder flushes pending
+                    # responses before discovery takes the bus.
+                    self.after(200, self._start_async_discovery,
+                               action.node_id)
 
 
     def _start_async_discovery(self, node_id):
         """
         Helper to start the async discovery task.
+
         Called by self.after() to break the synchronous execution chain.
+
+        Args:
+            node_id: Nickname of the node that just appeared on the bus.
         """
         tae.async_execute(self._auto_discover_node(node_id), visible=False)
 
@@ -232,13 +231,48 @@ class Messages(ctk.CTkFrame): # pylint: disable=too-many-ancestors
             cast(Any, handle).reload_data()
 
 
-    def update_node_id(self, old_id, new_id):
+    def _sweep_stale_nodes(self):
+        """Marks silent nodes suspect, removes them on the next sweep.
+
+        A heartbeat between sweeps clears the flag. Disabled when the
+        timeout is 0 or auto-discovery is off.
+        """
+        from gui import app_settings as _settings
+        interval = _settings.get_sweep_interval_s()
+        try:
+            import time as _time
+            timeout = _settings.get_stale_timeout_s()
+            if 0.0 < timeout and is_auto_discovery_enabled():
+                now = _time.monotonic()
+                handle = neighbours_handle()
+                if handle is not None:
+                    suspect = getattr(handle, '_suspect_ids', None)
+                    if suspect is None:
+                        suspect = set()
+                        handle._suspect_ids = suspect  # pylint: disable=protected-access
+                    remove, new_suspect, changed = sweep_step(
+                        list(vscp.get_nodes()), suspect, now, timeout)
+                    for nid in remove:
+                        vscp.remove_node(nid)
+                    handle._suspect_ids = new_suspect  # pylint: disable=protected-access
+                    if changed:
+                        self._trigger_neighbours_reload()
+        except Exception:  # noqa: BLE001 — sweeper must never break the UI
+            pass
+        self.after(int(interval * 1000), self._sweep_stale_nodes)
+
+
+    def update_node_id(self, old_id: int, new_id: int):
         """
         Update the displayed NodeID in the message list.
 
+        Updates both the rendered window and the backing store (windowing
+        mode), so a later save/export or filter query sees the new ID on
+        rows that already scrolled out of the widget.
+
         Args:
-            old_id (int): The old Node ID.
-            new_id (int): The new Node ID.
+            old_id: The old Node ID.
+            new_id: The new Node ID.
         """
         old_id_str = f"0x{old_id:02X}"
         new_id_str = f"0x{new_id:02X}"
@@ -247,6 +281,12 @@ class Messages(ctk.CTkFrame): # pylint: disable=too-many-ancestors
             if len(values) > 2 and values[2] == old_id_str:
                 values[2] = new_id_str
                 self.messages.treeview.item(item, values=values)
+        store = getattr(self.messages, '_store', None)
+        if store:
+            for row in store:
+                values = row.get('values', [])
+                if len(values) > 2 and values[2] == old_id_str:
+                    values[2] = new_id_str
 
 
     def item_deselect(self, event):
@@ -264,32 +304,52 @@ class Messages(ctk.CTkFrame): # pylint: disable=too-many-ancestors
 
 
     def _clear_all_items(self):
-        """Clear all messages from the log."""
-        self.messages.treeview.delete(*self.messages.treeview.get_children())
+        """Clear all messages from the log (widget and store)."""
+        self.dropdown.hide()
+        self.messages.delete_all_items()
 
 
     def _clear_selected_items(self):
-        """Delete only the currently selected messages from the log."""
+        """Deletes only the selected messages."""
+        self.dropdown.hide()
         selected_rows = self.messages.treeview.selection()
         for row in selected_rows:
             self.messages.treeview.delete(row)
 
 
     def _save_log(self):
+        """Exports the full row store (not just the rendered window) to CSV.
+
+        Column layout matches the treeview so the file reloads via _load_log.
         """
-        Open a save file dialog and export the current log to a CSV file.
-        """
+        self.dropdown.hide()
         filetypes = [('CSV Log File', '*.csv')]
         fname = ctk.filedialog.asksaveasfilename(confirmoverwrite=True, initialfile='vscp_log',
                                                  filetypes=filetypes, defaultextension='.csv')
         if fname:
             with open(fname, "w", newline='', encoding='UTF-8') as log_file:
                 csvwriter = csv.writer(log_file, delimiter=',')
-                for row_id in self.messages.treeview.get_children():
-                    row = self.messages.treeview.item(row_id)['values']
-                    csvwriter.writerow(row)
+                for row in self.messages.store_rows():
+                    csvwriter.writerow(row['values'])
         else:
             CTkMessagebox(title='Error', message='No Log file name !!!', icon='cancel')
+
+    def _load_log(self):
+        """Loads a saved CSV, replacing the store; live rows append on top."""
+        self.dropdown.hide()
+        filetypes = [('CSV Log File', '*.csv')]
+        fname = ctk.filedialog.askopenfilename(title='Load message log',
+                                               filetypes=filetypes)
+        if not fname:
+            return
+        try:
+            with open(fname, newline='', encoding='utf-8') as log_file:
+                rows = [{'values': list(row)} for row in csv.reader(log_file, delimiter=',')
+                        if row]
+        except OSError:
+            CTkMessagebox(title='Error', message='Cannot read log file !!!', icon='cancel')
+            return
+        self.messages.load_rows(rows)
 
 
     def _show_menu(self, event, menu):
