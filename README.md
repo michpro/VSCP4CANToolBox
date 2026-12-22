@@ -77,9 +77,9 @@ The tool offers a range of functions essential for deploying VSCP-based automati
   <img src="./docs/images/registers_config_2.png" alt="Register Configuration" width="100%">
   </details>
 
-* 🚧 **Decision Matrix (Coming Soon):** Configuration of the node's internal Decision Matrix (DM). This will allow users to set up hardware-level logic where the node performs specific actions (e.g., switching relays) in response to defined VSCP events.
+* **Decision Matrix:** Viewer and editor for the node's internal Decision Matrix (DM), covering the standard Level I rows, the EXTENSION rows and the NEXT GENERATION rule set. Rows are edited in place (match by class/type, action and parameter) with a detail panel per row.
 
-* 🚧 **Remote Variables (Coming Soon):** Interface for reading and writing standard VSCP remote variables (such as strings, integers, floats, and booleans) stored directly in the device's memory.
+* **Remote Variables:** Interface for reading and writing standard VSCP remote variables (strings, integers, floats, booleans, date/time and blocks) stored directly in the device's memory, with inline editing and valuelist/bit widgets driven by the MDF.
 
 * 🚧 **Files (Coming Soon):** As described in the VSCP documentation: 'This block contains information about files that are related to the module. Pictures, videos, firmware, drivers and manuals are currently defined file types. Setup is reserved for future use.'
 
@@ -231,4 +231,4 @@ VSCP Homepage: [https://www.vscp.org](https://www.vscp.org)
 ## **Support**
 If You find my projects interesting and You wanted to support my work, You can give me a cup of coffee or a keg of beer :) ... or at least give this project a star ⭐
 
-[![PayPal Direct](https://badgen.net/badge/icon/Support%20me%20by%20PayPal?icon=kofi&label&scale=1.5&color=blue)](https://www.paypal.me/michpro)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[![ko-fi](https://badgen.net/badge/icon/Support%20me%20on%20Ko-fi?icon=kofi&label&scale=1.5&color=red)](https://ko-fi.com/F1F24CEW1)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[![Coinbase](https://badgen.net/badge/icon/Support%20me%20with%20cryptocurrencies?icon=kofi&label&scale=1.5&color=blue)](https://commerce.coinbase.com/checkout/ec299320-cbed-475d-976e-fdf37c1ac3d0)
+[![PayPal Direct](https://badgen.net/badge/icon/Support%20me%20by%20PayPal?icon=kofi&label&scale=1.5&color=blue)](https://www.paypal.me/michpro)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[![ko-fi](https://badgen.net/badge/icon/Support%20me%20on%20Ko-fi?icon=kofi&label&scale=1.5&color=red)](https://ko-fi.com/F1F24CEW1)
