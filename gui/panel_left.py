@@ -33,9 +33,7 @@ from .http_server import get_http_server_port
 
 
 class AlignedReverseCheckBox(ctk.CTkFrame): # pylint: disable=too-many-ancestors
-    """
-    Custom Checkbox widget with label on the left and checkbox on the right.
-    """
+    """Custom Checkbox widget with label on the left and checkbox on the right."""
 
     def __init__(self, master, text="Option", label_width=100, command=None, **kwargs):
         """
@@ -83,7 +81,12 @@ class AlignedReverseCheckBox(ctk.CTkFrame): # pylint: disable=too-many-ancestors
     def configure(self, require_redraw=False, **kwargs):
         """
         Pass configuration to children.
+
         Specifically handles 'state' to enable/disable interaction for both label and checkbox.
+
+        Args:
+            require_redraw: Forwarded to CTkFrame.configure.
+            kwargs: Options applied to the frame; 'state' is consumed here.
         """
         if 'state' in kwargs:
             state = kwargs.pop('state')
@@ -155,15 +158,10 @@ class Neighbourhood(ctk.CTkFrame): # pylint: disable=too-many-ancestors
 
 
 class ScanWidget(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-instance-attributes
-    """
-    Widget containing controls for scanning VSCP nodes.
-
-    Allows the user to define a start/stop ID range and initiate a scan.
-    """
+    """ID-range scan controls with an auto-discovery toggle."""
 
     def __init__(self, parent):
-        """
-        Initialize the ScanWidget.
+        """Builds the range inputs, Scan button and discovery checkbox.
 
         Args:
             parent: The parent widget associated with this frame.
@@ -180,7 +178,6 @@ class ScanWidget(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
         self.min_range = [0, 254]
         self.max_range = [0, 254]
 
-        # Define variables first to ensure they exist for validation callbacks
         self.min_id_var = ctk.StringVar(value=f'0x{self.min_range[0]:02X}')
         self.max_id_var = ctk.StringVar(value=f'0x{self.max_range[1]:02X}')
 
@@ -206,7 +203,6 @@ class ScanWidget(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
                                          command=self._button_scan_callback)
         self.button_scan.grid(row=0, column=4, sticky='w', pady=5, padx=(10, 0))
 
-        # Push column 6 (Auto-discovery) to the far right edge of the frame
         self.widget.grid_columnconfigure(5, weight=1)
 
         self.auto_disc_var = ctk.StringVar(value="on")
@@ -215,22 +211,16 @@ class ScanWidget(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
                                                     command=self._toggle_auto_discovery)
         self.chk_auto_disc.grid(row=0, column=6, sticky='e', pady=5, padx=(10, 5))
 
-        # Set initial visual state and global flag
         self.chk_auto_disc.select()
         set_auto_discovery(True)
 
-        # Restore the callback mechanism to handle state changes from common.py
         add_set_state_callback(self.set_scan_widget_state)
 
-        # Apply initial UI state
         self._update_ui_state()
 
 
     def _toggle_auto_discovery(self):
-        """
-        Callback for Auto-discovery checkbox.
-        Updates the shared state in common module and refreshes UI.
-        """
+        """Syncs the checkbox with the shared discovery flag."""
         is_enabled = self.chk_auto_disc.get() == 1
         set_auto_discovery(is_enabled)
         self._update_ui_state()
@@ -238,15 +228,11 @@ class ScanWidget(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
 
     def _update_ui_state(self):
         # pylint: disable=line-too-long
-        """
-        Logic to determine the state of controls based on:
-        1. External connection/bus state (self._external_state)
-        2. Auto-discovery checkbox state
+        """Locks range inputs while discovery is on or the bus is down.
 
-        Rules:
-        - If external state is 'disabled' (no connection/busy), controls are disabled.
-        - If Auto-discovery is CHECKED, controls (Scan/Inputs) are disabled.
-        - Checkbox itself generally remains enabled unless external state dictates complete lockout (e.g. busy scan).
+        Rules: discovery checked -> controls disabled; bus down + discovery
+        on -> controls disabled; Scan stays enabled when the bus is up or
+        discovery is off (passive TX probe needs no RX feeder).
         """
         # pylint: enable=line-too-long
         is_auto_disc = self.chk_auto_disc.get() == 1
@@ -254,11 +240,9 @@ class ScanWidget(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
         state_controls = 'normal'
         state_checkbox = 'normal'
 
-        # Rule 1: Dependency on CAN adapter connection (or busy state passed from common)
-        if self._external_state == 'disabled':
+        if self._external_state == 'disabled' and is_auto_disc:
             state_controls = 'disabled'
 
-        # Rule 2: If checkbox is selected -> controls disabled regardless of other conditions
         if is_auto_disc:
             state_controls = 'disabled'
 
@@ -267,7 +251,7 @@ class ScanWidget(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
         self.min_id.configure(state=state_controls)
         self.l_max_id.configure(state=state_controls)
         self.max_id.configure(state=state_controls)
-        self.button_scan.configure(state=state_controls)
+        self.button_scan.configure(state='normal' if 'normal' == self._external_state or not is_auto_disc else state_controls)
 
         # Checkbox state logic
         self.chk_auto_disc.configure(state=state_checkbox)
@@ -275,9 +259,7 @@ class ScanWidget(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
 
     def set_scan_widget_state(self, state):
         # pylint: disable=line-too-long
-        """
-        Callback triggered by common.py to set the general widget state.
-        Usually indicates if the CAN adapter is connected ('normal') or disconnected/busy ('disabled').
+        """Applies the bus state ('normal' or 'disabled') to the widget.
 
         Args:
             state: The state to set ('normal' or 'disabled').
@@ -288,7 +270,11 @@ class ScanWidget(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
 
 
     def _min_id_format(self, _):
-        """Format the Start ID input to hex style (e.g., 0x01) on key release."""
+        """Keeps the Start ID field in 0xHH style.
+
+        Args:
+            _: Tk validate hook argument (unused; reads the entry variable).
+        """
         input_str = self.min_id_var.get()
 
         if not input_str.lower().startswith('0x'):
@@ -303,9 +289,13 @@ class ScanWidget(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
 
 
     def _validate_start(self, input_str):
-        """
-        Validate the Start ID input.
-        Returns True if input is valid, False otherwise.
+        """Accepts hex in range with Start <= Stop; partial input passes.
+
+        Args:
+            input_str: Proposed Start ID entry content.
+
+        Returns:
+            bool: True when the keystroke may land.
         """
         if not input_str.lower().startswith('0x'):
             return False
@@ -322,7 +312,6 @@ class ScanWidget(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
             if self.min_range[0] <= val <= self.min_range[1]:
                 is_valid = True
 
-                # Cross-check: Start ID must be <= Stop ID
                 if hasattr(self, 'max_id_var'):
                     try:
                         current_max_str = self.max_id_var.get()
@@ -331,17 +320,20 @@ class ScanWidget(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
                             if val > max_val:
                                 is_valid = False
                     except ValueError:
-                        pass # Stop ID is invalid, relax constraint
+                        pass
 
         except (ValueError, Exception): # pylint: disable=broad-exception-caught
-            # Fallback to prevent disabling validation permanently
             is_valid = False
 
         return is_valid
 
 
     def _max_id_format(self, _):
-        """Format the Stop ID input to hex style (e.g., 0xFF) on key release."""
+        """Keeps the Stop ID field in 0xHH style.
+
+        Args:
+            _: Tk validate hook argument (unused; reads the entry variable).
+        """
         input_str = self.max_id_var.get()
 
         if not input_str.lower().startswith('0x'):
@@ -356,9 +348,13 @@ class ScanWidget(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
 
 
     def _validate_stop(self, input_str):
-        """
-        Validate the Stop ID input.
-        Returns True if input is valid, False otherwise.
+        """Accepts hex in range with Stop >= Start; partial input passes.
+
+        Args:
+            input_str: Proposed Stop ID entry content.
+
+        Returns:
+            bool: True when the keystroke may land.
         """
         if not input_str.lower().startswith('0x'):
             return False
@@ -375,26 +371,23 @@ class ScanWidget(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
             if self.max_range[0] <= val <= self.max_range[1]:
                 is_valid = True
 
-                # Cross-check: Stop ID must be >= Start ID
                 if hasattr(self, 'min_id_var'):
                     try:
                         current_min_str = self.min_id_var.get()
                         if len(current_min_str) > 2:
                             min_val = int(current_min_str, 16)
 
-                            # Check "lookahead": Is it possible to form a valid number
-                            # >= min_val from this input?
+                            # Lookahead: can the unfinished input still reach min_val?
                             missing_chars = 4 - len(input_str)
                             missing_chars = max(missing_chars, 0)
 
-                            # Construct the largest possible number starting with input_str
                             potential_max_str = input_str + ('F' * missing_chars)
                             potential_max_val = int(potential_max_str, 16)
 
                             if potential_max_val < min_val:
                                 is_valid = False
                     except ValueError:
-                        pass # Start ID is invalid, relax constraint
+                        pass
 
         except (ValueError, Exception): # pylint: disable=broad-exception-caught
             is_valid = False
@@ -403,7 +396,7 @@ class ScanWidget(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
 
 
     def _button_scan_callback(self):
-        """Initiate the scan process asynchronously."""
+        """Validates the range and starts the async scan."""
         min_str = self.min_id_var.get()
         max_str = self.max_id_var.get()
         error_msg = None
@@ -434,12 +427,7 @@ class ScanWidget(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
 
 
     async def _call_scan(self):
-        """
-        Perform the actual node scanning logic.
-
-        Reads the min/max ID, calls the vscp library to scan, and populates
-        the neighbours treeview with results.
-        """
+        """Scans the range and reloads the neighbours list."""
         try:
             min_id = int(self.min_id_var.get(), 16)
             max_id = int(self.max_id_var.get(), 16)
@@ -455,16 +443,10 @@ class ScanWidget(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
 
 class Neighbours(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-instance-attributes
     # pylint: disable=line-too-long
-    """
-    Widget displaying a treeview of discovered VSCP nodes.
-
-    Provides a context menu (right-click) for node operations like firmware upload
-    and configuration.
-    """
+    """Treeview of discovered nodes with a right-click action menu."""
 
     def __init__(self, parent):
-        """
-        Initialize the Neighbours widget.
+        """Builds the treeview and its context menu.
 
         Args:
             parent: The parent widget associated with this frame.
@@ -499,29 +481,10 @@ class Neighbours(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
         self.dropdown_bt_firmware = ctk.CTkButton(self.dropdown.frame, border_spacing=0, corner_radius=0, width=190,
                                                   text="Upload Firmware", command=self._firmware_upload)
         self.dropdown_bt_firmware.pack(expand=True, fill="x", padx=0, pady=0)
-        # TODO remove
-        # data = []
-        # for idx in range(5, 15):
-        #     node_id = f"0x{idx:02X}"
-        #     entry = {'text': node_id,
-        #                 'child': [{'text': 'GUID:', 'values': f'FA:FA:FA:{idx:02d}'},
-        #                           {'text': 'MDF:',  'values': f'http://vscp.local/mdf/xxx{idx}.mdf'}
-        #                          ]
-        #             }
-        #     data.append(entry)
-        #     entry = {'id': idx,
-        #              'isHardCoded': False,
-        #              'guid': {'val': [0xFA, 0xFA, 0xFA, idx], 'str': f'FA:FA:FA:{idx:02X}'},
-        #              'mdf': f'http://vscp.local/mdf/xxx{idx}.mdf'
-        #             }
-        #     vscp.append_node(entry)
-        #     # print(entry)
-        # self.insert(data)
 
 
     def insert(self, row_data):
-        """
-        Insert data rows into the neighbours treeview.
+        """Inserts rows into the neighbours treeview.
 
         Args:
             row_data: The data structure to insert into the treeview.
@@ -530,13 +493,9 @@ class Neighbours(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
 
 
     def reload_data(self):
-        """
-        Reload and display the list of nodes from VSCP storage.
-        Preserves the expanded/collapsed state of existing nodes.
-        """
+        """Reloads the node list, preserving expanded rows."""
         expanded_nodes = set()
         for child_id in self.neighbours.treeview.get_children():
-            # If the item is open (expanded), save its text (Node ID)
             if self.neighbours.treeview.item(child_id, 'open'):
                 item_text = self.neighbours.treeview.item(child_id, 'text')
                 expanded_nodes.add(item_text)
@@ -589,14 +548,17 @@ class Neighbours(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
 
 
     def delete_all_items(self) -> None:
-        """Remove all items from the neighbours treeview."""
+        """Deletes all rows from the neighbours treeview."""
         for item in self.neighbours.treeview.get_children():
             self.neighbours.treeview.delete(item)
 
 
     def _show_menu(self, event, menu):
-        """
-        Display the context menu on right-click.
+        """Shows the context menu for the right-clicked row.
+
+        Args:
+            event: Right-click event (coordinates for popup).
+            menu: Popup menu widget.
         """
         self.selected_row_id = self.neighbours.treeview.identify('row', event.x, event.y)
         try:
@@ -607,8 +569,10 @@ class Neighbours(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
 
 
     def _set_menu_items_state(self, state):
-        """
-        Set the enabled/disabled state of the context menu items.
+        """Sets the context menu items state.
+
+        Args:
+            state: Tk state ('normal' or 'disabled').
         """
         self.dropdown_bt_firmware.configure(state=state)
         self.dropdown_bt_configure.configure(state=state)
@@ -616,12 +580,7 @@ class Neighbours(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
 
 
     def _get_node_id(self) -> int:
-        """
-        Retrieve the Node ID of the currently selected row.
-
-        Returns:
-            int: The node ID, or -1 if invalid or not found.
-        """
+        """Node ID of the selected row, or -1."""
         parent_id = self.neighbours.treeview.parent(self.selected_row_id)
         text = self.neighbours.treeview.item(parent_id)['text'] if parent_id else   \
                self.neighbours.treeview.item(self.selected_row_id)['text']
@@ -633,9 +592,7 @@ class Neighbours(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
 
 
     def _get_mdf_link(self) -> str:
-        """
-        Retrieve the MDF link associated with the selected node.
-        """
+        """MDF link of the selected node, or ''."""
         result = ''
         parent_id = self.neighbours.treeview.parent(self.selected_row_id)
         if not parent_id:
@@ -651,9 +608,7 @@ class Neighbours(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
 
 
     def _get_guid(self) -> str:
-        """
-        Retrieve the GUID of the selected node.
-        """
+        """GUID of the selected node, or ''."""
         result = ''
         parent_id = self.neighbours.treeview.parent(self.selected_row_id)
         if not parent_id:
@@ -669,8 +624,13 @@ class Neighbours(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
 
 
     def _confirm_firmware_upload(self, node_id: int) -> bool:
-        """
-        Ask user for confirmation before uploading firmware.
+        """Asks for upload confirmation.
+
+        Args:
+            node_id: Target node nickname.
+
+        Returns:
+            bool: True when the user confirmed.
         """
         title = 'Uploading new firmware'
         message = f'Are you sure you want to upload new firmware to node 0x{node_id:02X}?'
@@ -681,13 +641,10 @@ class Neighbours(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
 
 
     def _firmware_upload(self):
-        """
-        Handle the firmware upload process.
+        """Uploads a user-picked hex/bin via the bootloader procedure.
 
-        Opens a file dialog to select the firmware file (hex/bin) and initiates
-        the async upload if confirmed.
-        Automatically blocks messages during upload and restores the filter afterwards
-        using the decoupled Observer pattern via 'common'.
+        Blocks treeview updates and buffers rows for the transfer
+        duration; flushes and unblocks on completion or abort.
         """
         node_id = self._get_node_id()
         if -1 < node_id:
@@ -706,14 +663,18 @@ class Neighbours(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
 
                         # Define async task to handle filter toggling and upload via Observer
                         async def _upload_task():
-                            # 1. Hide all messages (Publish event: Block=True)
+                            # Block treeview updates, then buffer rows instead
+                            # of inserting per bootloader frame. Flush on exit.
                             call_set_filter_blocking(True)
+
+                            from gui.application import app as gui_app  # pylint: disable=import-outside-toplevel
+                            gui_app.set_quiet_mode(True)
 
                             try:
                                 # 2. Execute bootloader procedure
                                 await vscp.firmware_upload(node_id, fw_data)
                             finally:
-                                # 3. Restore filter state (Publish event: Block=False)
+                                gui_app.set_quiet_mode(False)
                                 call_set_filter_blocking(False)
 
                         tae.async_execute(_upload_task(), visible=False)
@@ -726,9 +687,7 @@ class Neighbours(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
 
 
     def _get_local_mdf(self):
-        """
-        Open a file dialog to select and read a local MDF file.
-        """
+        """Reads a user-picked local MDF file, or ''."""
         result = ''
         node_id = self._get_node_id()
         if -1 < node_id:
@@ -747,17 +706,11 @@ class Neighbours(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
 
 
     def _configure_node(self):
-        """
-        Handle node configuration.
-
-        Fetches the MDF file (either from URL or local fallback), parses it,
-        and opens the NodeConfiguration window.
-        """
+        """Fetches the MDF and opens the NodeConfiguration window."""
         node_id = self._get_node_id()
         guid = self._get_guid()
         mdf_link = self._get_mdf_link()
-        # Handle local proxy/tunneling if applicable
-        if 'vscp.local' in mdf_link.lower():
+        if 'vscp.local' in mdf_link.lower():  # local proxy/tunneling
             link_subst = f'localhost:{get_http_server_port()}'
             mdf_link = re.sub(re.escape('vscp.local'), link_subst, mdf_link, flags=re.IGNORECASE)
         mdf = ''
@@ -784,10 +737,7 @@ class Neighbours(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
 
 
     def _drop_id_or_reset(self):
-        """
-        Handle dropping node ID or resetting the device.
-        Opens the DeviceProvisioner dialog to configure parameters.
-        """
+        """Opens the Drop Nickname / Reset dialog."""
         node_id = self._get_node_id()
         if node_id > -1:
             DeviceProvisioner(cast(ctk.CTk, self.winfo_toplevel()), node_id, self._execute_drop_reset)
@@ -795,24 +745,21 @@ class Neighbours(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
             CTkMessagebox(title='Error', message='Undefined Node ID!!!', icon='cancel')
 
 
-    def _execute_drop_reset(self, node_id, reset, defaults, idle, wait_time): # pylint: disable=too-many-arguments, too-many-positional-arguments
-        """
-        Callback to execute the Drop Nickname / Reset command asynchronously.
+    def _execute_drop_reset(self, node_id: int, reset: bool, defaults: bool, idle: bool, wait_time: int): # pylint: disable=too-many-arguments, too-many-positional-arguments
+        """Runs Drop Nickname / Reset asynchronously.
 
         Args:
-            node_id (int): The target node.
-            reset (bool): Keep nickname (reset only).
-            defaults (bool): Restore storage to defaults.
-            idle (bool): Go to idle state.
-            wait_time (int): Delay before execution.
+            node_id: The target node.
+            reset: Keep nickname (reset only).
+            defaults: Restore storage to defaults.
+            idle: Go to idle state.
+            wait_time: Delay before execution.
         """
         tae.async_execute(vscp.drop_nickname_reset_device(node_id, reset, defaults, idle, wait_time), visible=False)
 
 
     def _change_node_id(self):
-        """
-        Handle changing the node ID.
-        """
+        """Opens the Change Node ID dialog."""
         node_id = self._get_node_id()
         if -1 < node_id:
             ChangeNodeId(self, node_id, self._do_change_nickname)
@@ -820,13 +767,12 @@ class Neighbours(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
             CTkMessagebox(title='Error', message='Undefined Node ID!!!', icon='cancel')
 
 
-    def _do_change_nickname(self, old_id, new_id):
-        """
-        Callback to execute the nickname change asynchronously.
+    def _do_change_nickname(self, old_id: int, new_id: int):
+        """Applies the nickname change and reloads the list.
 
         Args:
-            old_id (int): Current node ID.
-            new_id (int): New node ID.
+            old_id: Current node ID.
+            new_id: New node ID.
         """
         async def _task():
             if await vscp.set_nickname(old_id, new_id):
@@ -837,11 +783,7 @@ class Neighbours(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
 
 
     def close_node_configuration(self):
-        """
-        Cleanup callback when the node configuration window is closed.
-
-        Destroys the window instance and re-enables menu items.
-        """
+        """Destroys the config window and re-enables menu items."""
         try:
             if self.config_window is not None:
                 self.config_window.window.destroy()
