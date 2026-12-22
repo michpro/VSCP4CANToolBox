@@ -30,7 +30,11 @@ class MdfParser:
     to retrieve module metadata, manufacturer info, and register maps.
     """
     def __init__(self):
-        """Initializes the MdfParser with an empty state."""
+        """Creates the parser: empty MDF dict and the treeview sync markers.
+
+        sync_read/sync_write are the glyphs shown in the register list for
+        registers the node reports as up to date / pending write.
+        """
         self.mdf = {}
         self.source = 'none'
         self.sync_read = '●'
@@ -258,10 +262,6 @@ class MdfParser:
 
         data = self._parse_registers_data()
 
-        # TODO remove debug print
-        # pp = pprint.PrettyPrinter(indent=2, width=160)
-        # pp.pprint(data)
-
         for item in data: # pylint: disable=too-many-nested-blocks
             if 'page' in item:
                 try:
@@ -372,16 +372,21 @@ class MdfParser:
                             result[page][current_offset] = instance_record
 
                 except: # pylint: disable=bare-except
+                    # Malformed MDF entries are skipped, not fatal: one bad
+                    # register record must not abort the whole map.
                     pass
-        # TODO remove debug print
-        # pp.pprint(result)
         return result
 
 
     def get_remote_variables_info(self) -> list: # pylint: disable=too-many-locals, too-many-branches
         """
         Parses and returns the list of remote variables from the MDF.
+
         Similar to registers but creates a flat list of abstracted variables.
+
+        Types are normalized to canonical names (see vscp/remote_vars.py):
+        synonyms and numeric codes map to the same name. Records carry
+        min/max/size so the GUI can validate input without re-reading MDF.
         """
         data = self._parse_remote_vars_data()
         result = []
@@ -396,18 +401,32 @@ class MdfParser:
                 if not name:
                     name = "rv_undefined"
 
+                access_raw = item.get('access', 'rw')
+                if isinstance(access_raw, dict):
+                    access_raw = self._get_eng_text(access_raw, False)
+
                 rec = {
                     'name': name,
-                    'type': item.get('type', 'uint8_t'),
+                    'type': normalize_type(item.get('type', 'uint8_t')),
                     'offset': int(str(item.get('offset', '0')), 0),
                     'page': int(str(item.get('page', '0')), 0),
-                    'access': self._normalize_access_value(item.get('access', 'rw')),
+                    'access': self._normalize_access_value(access_raw),
                     'default': item.get('default', '0'),
                     'description': self._get_eng_text(item.get('description', ''), False),
                 }
 
                 if 'bitpos' in item:
-                    rec['bitpos'] = int(str(item['bitpos']), 0)
+                    rec['bitpos'] = int(str(item['bitpos']), 0) & 7
+
+                if 'size' in item:
+                    try:
+                        rec['size'] = int(str(item['size']), 0)
+                    except (ValueError, TypeError):
+                        pass
+
+                for limit in ('min', 'max'):
+                    if limit in item and item[limit] is not None:
+                        rec[limit] = item[limit]
 
                 fg = item.get('fgcolor', 'invalid')
                 bg = item.get('bgcolor', 'invalid')
@@ -459,15 +478,17 @@ class MdfParser:
 
 
     def get_decision_matrix_info(self) -> dict: # pylint: disable=too-many-locals, too-many-branches, too-many-statements
-        """
-        Parses the Decision Matrix definition from the MDF.
+        """Parses the Decision Matrix definition, incl. Toolbox extensions.
 
-        Extracts matrix properties (level, page, offset, row count) and the list of Actions.
-        Each Action can contain Parameters, which in turn can contain Bits and ValueLists.
+        Extensions (NOT in the VSCP spec) sit next to <dmatrix> so
+        spec-strict parsers ignore them: <dm-ng page size/> (NG rule-set
+        location; without it the tab never probes, avoiding misparsed
+        foreign registers) and <dm-ext page offset/> (EXT block location;
+        without it derived from the standard layout).
 
         Returns:
-            dict: A dictionary containing 'level', 'start_page', 'start_offset',
-                  'row_count', 'row_size' and a list of 'actions'.
+            dict: 'level', 'start_page', 'start_offset', 'row_count',
+                'row_size', 'actions', optional 'ng'/'ext' locations.
         """
         raw_dm = self.mdf.get('dmatrix', {})
         if not raw_dm:
@@ -744,6 +765,7 @@ class MdfParser:
     def get_files_info(self) -> dict: # pylint: disable=too-many-branches
         """
         Parses the Files section from the MDF.
+
         Returns a dictionary with keys: 'firmware', 'picture', 'video', 'manual', 'driver', 'setup'.
         Each value is a list of file info dictionaries.
         """
@@ -823,6 +845,7 @@ class MdfParser:
     def _parse_remote_vars_data(self) -> list: # pylint: disable=too-many-branches
         """
         Parses remote variables raw data.
+
         Handles normalization of XML keys/values similar to registers.
         """
         data: list[Any] = []
@@ -878,6 +901,7 @@ class MdfParser:
     def _parse_alarm_data(self) -> list:
         """
         Parses alarm bit definitions from the MDF.
+
         Returns a list of processed bit dictionaries.
         """
         data: list[Any] = []
@@ -962,6 +986,7 @@ class MdfParser:
     def _parse_registers_data(self) -> list: # pylint: disable=too-many-branches
         """
         Parses register data from internal MDF structure.
+
         Handles both single dict (one register) and list of dicts (multiple registers).
         """
         data: list[Any] = []
@@ -1017,8 +1042,16 @@ class MdfParser:
 
     def _normalize_xml_keys(self, obj):
         """
-        Recursively removes '@' (attributes) and '#' (text content) prefixes
-        introduced by xmltodict to create a clean dictionary structure.
+        Removes xmltodict '@' (attributes) and '#' (text) prefixes.
+
+        Recurses through dicts and lists to create a clean dictionary
+        structure.
+
+        Args:
+            obj: Parsed XML fragment (dict, list or scalar).
+
+        Returns:
+            The same structure with cleaned keys.
         """
         if isinstance(obj, dict):
             new_obj = {}
@@ -1035,7 +1068,14 @@ class MdfParser:
     def _normalize_xml_values(self, obj):
         """
         Normalizes multilingual XML values or nested structures.
+
         Tries to extract 'en' or 'text' fields if present.
+
+        Args:
+            obj: Value or list of values from xmltodict output.
+
+        Returns:
+            dict | scalar: Language map ({'en': text, ...}) or plain value.
         """
         if not isinstance(obj, list):
             obj = [obj]
@@ -1094,7 +1134,15 @@ class MdfParser:
     def _get_eng_text(self, item: Any, last: bool) -> str:
         """
         Attempts to retrieve English text from a dictionary of language options.
+
         Falls back to the first or last available language if English is missing.
+
+        Args:
+            item: Language map (dict) or plain text value.
+            last: Fallback direction when English is absent (True = last).
+
+        Returns:
+            str: Selected text ('' when nothing usable).
         """
         result = ''
         if isinstance(item, dict):

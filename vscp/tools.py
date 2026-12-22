@@ -108,18 +108,15 @@ def set_async_work(async_work: bool) -> None:
 
 
 def is_async_work() -> bool:
-    """
-    Checks if an asynchronous operation is currently in progress.
-    """
+    """True while an asynchronous operation is in progress."""
     return _async_work
 
 
-def add_node_id_observer(observer) -> None:
-    """
-    Registers a callback function to observe node ID changes.
+def add_node_id_observer(observer: Callable[[int, int], None]) -> None:
+    """Registers a node-ID change callback (old_id, new_id).
 
     Args:
-        observer (callable): A function that accepts (old_id, new_id).
+        observer: A function that accepts (old_id, new_id).
     """
     if callable(observer):
         _node_id_observers.append(observer)
@@ -415,11 +412,12 @@ async def get_node_info(nickname: int) -> dict: # pylint: disable=too-many-branc
 async def scan(min_node_id: int = 0, max_node_id: int = MAX_NICKNAME_ID) -> int:
     """
     Scans the bus for active nodes within a specified range.
+
     Updates the internal dictionary store.
 
     Args:
-        min_node_id (int, optional): Start of range (inclusive). Defaults to 0.
-        max_node_id (int, optional): End of range (inclusive). Defaults to 254.
+        min_node_id: Start of range (inclusive). Defaults to 0.
+        max_node_id: End of range (inclusive). Defaults to 254.
 
     Returns:
         int: The number of nodes found.
@@ -464,61 +462,7 @@ async def scan(min_node_id: int = 0, max_node_id: int = MAX_NICKNAME_ID) -> int:
 
 
 async def send_host_datetime():
-    """
-    Broadcasts the current host date and time to the VSCP bus.
-    """
-    system_lag_fix_us = -5000
-    global _async_work # pylint: disable=global-statement
-    update_progress(0.0)
-    if _async_work is False:
-        _async_work = True
-        vscp_msg = {
-            'class':        {'id': None,    'name': 'CLASS1.INFORMATION'},
-            'type':         {'id': None,    'name': 'DATETIME'},
-            'priority':     {'id': None,    'name': 'Highest'},
-            'nickName':     _this_nickname,
-            'isHardCoded':  False
-            }
-        update_progress(0.5)
-        now = datetime.datetime.now()
-        wait_time = float((1 - ((now.time().microsecond + system_lag_fix_us) / 1000000.0)))
-        now = now + datetime.timedelta(seconds=1)
-        date =  (now.year   & 0x0FFF)   << 26       # 12 bits
-        date |= (now.month  & 0x0F)     << 22       #  4 bits
-        date |= (now.day    & 0x1F)     << 17       #  5 bits
-        date |= (now.hour   & 0x1F)     << 12       #  5 bits
-        date |= (now.minute & 0x3F)     << 6        #  6 bits
-        date |= (now.second & 0x3F)     << 0        #  6 bits
-        date &= 0x0000003FFFFFFFFF                  # 38 bits
-        vscp_msg['data'] = [0x00, 0xFF, 0xFF] + list(date.to_bytes(5, 'big'))
-        if wait_time < 0.1:
-            time.sleep(wait_time)
-        else:
-            await asyncio.sleep(wait_time)
-        _message.send(vscp_msg)
-        _async_work = False
-    update_progress(1.0)
-
-
-async def drop_nickname_reset_device(nickname: int,
-                                     reset_keep_nickname: bool | None,
-                                     set_storage_default: bool | None,
-                                     go_idle_stop: bool | None,
-                                     wait_time: int | None):
-    # pylint: disable=line-too-long
-    """
-    Sends a DROP_NICKNAME event to a specific node, optionally configuring reset behavior.
-
-    This function sends an event (Class 1, Type 8) that allows dropping a nickname,
-    resetting the device, restoring factory defaults, or entering a low-power state.
-
-    Args:
-        nickname (int): The nickname of the target node.
-        reset_keep_nickname (bool | None): If True, the device should reset but keep its nickname.
-        set_storage_default (bool | None): If True, the device should restore its register/storage to factory defaults.
-        go_idle_stop (bool | None): If True, the device should enter idle/stop mode.
-        wait_time (int | None): Time in seconds to wait before executing the action (0-255).
-    """
+    """Broadcasts the current host date and time to the VSCP bus."""
     # pylint: enable=line-too-long
     global _async_work # pylint: disable=global-statement
     update_progress(0.0)
@@ -733,17 +677,72 @@ async def _collect_extended_page_responses(nickname: int, page: int, expected_co
     return temp_result
 
 
+async def drop_nickname_reset_device(nickname: int,
+                                     reset_keep_nickname: bool | None,
+                                     set_storage_default: bool | None,
+                                     go_idle_stop: bool | None,
+                                     wait_time: int | None):
+    # pylint: disable=line-too-long
+    """
+    Sends a DROP_NICKNAME event to a specific node, optionally configuring reset behavior.
+
+    This function sends an event (Class 1, Type 8) that allows dropping a nickname,
+    resetting the device, restoring factory defaults, or entering a low-power state.
+
+    Args:
+        nickname: The nickname of the target node.
+        reset_keep_nickname: If True, the device should reset but keep its nickname.
+        set_storage_default: If True, the device should restore its register/storage to factory defaults.
+        go_idle_stop: If True, the device should enter idle/stop mode.
+        wait_time: Time in seconds to wait before executing the action (0-255).
+    """
+    # pylint: enable=line-too-long
+    global _async_work # pylint: disable=global-statement
+    update_progress(0.0)
+    if _async_work is False:
+        _async_work = True
+        vscp_msg = {
+            'class':        {'id': None,    'name': 'CLASS1.PROTOCOL'},
+            'type':         {'id': None,    'name': 'DROP_NICKNAME'},
+            'priority':     {'id': None,    'name': 'Lower'},
+            'nickName':     _this_nickname,
+            'isHardCoded':  False
+            }
+        update_progress(0.5)
+        vscp_msg['data'] = [nickname]
+        flags = 0x00
+        if reset_keep_nickname is not None and True is reset_keep_nickname:
+            flags |= (1 << 5)
+        if set_storage_default is not None and True is set_storage_default:
+            flags |= (1 << 6)
+        if go_idle_stop is not None and True is go_idle_stop:
+            flags |= (1 << 7)
+        if 0x00 != flags:
+            vscp_msg['data'] += [flags]
+        if wait_time is not None:
+            wait_time = max(min(0xFF, wait_time), 0x00)
+            if 0x00 != wait_time:
+                if 0x00 == flags:
+                    vscp_msg['data'] += [0x00]
+                vscp_msg['data'] += [wait_time]
+        _message.send(vscp_msg)
+        _async_work = False
+    update_progress(1.0)
+
+
 async def extended_page_write_register(nickname: int, page: int, register_id: int, reg_vals: list) -> list | None: # pylint: disable=line-too-long, too-many-locals
     # pylint: disable=line-too-long
     """
     Writes data to registers using the Extended Page Protocol.
+
     Supports writing up to 256 bytes by splitting into multiple messages.
+    Returns the read-back so the caller can verify the write.
 
     Args:
-        nickname (int): The target node.
-        page (int): The register page (16-bit).
-        register_id (int): The starting register ID (8-bit).
-        reg_vals (list): A list of byte values to write (max 256).
+        nickname: The target node.
+        page: The register page (16-bit).
+        register_id: The starting register ID (8-bit).
+        reg_vals: A list of byte values to write (max 256).
 
     Returns:
         list: A list of bytes read back from the registers (response verification), or None if failed.
@@ -1244,6 +1243,9 @@ async def firmware_upload(nickname: int, firmware: list) -> bool: # pylint: disa
             blocks_to_program = int(len(firmware) / flash_block_size)
             if blocks_to_program <= number_of_blocks:
                 step = 0.96 / blocks_to_program
+                # Throttled to ~100 bar updates per upload.
+                report_step = 0.96 / 100
+                next_report_at = [progress + report_step]
                 success = False
                 for idx, block in enumerate([firmware[i:i + flash_block_size] for i in range(0, len(firmware), flash_block_size)]): # pylint: disable=line-too-long
                     retry = 0
@@ -1252,7 +1254,8 @@ async def firmware_upload(nickname: int, firmware: list) -> bool: # pylint: disa
                         retry += 1
                         success = await _firmware_send_start_data_block(nickname, idx)
                         if success is True:
-                            success = await _firmware_send_data_block(nickname, int(chunk_gap), block, progress, step) # pylint: disable=line-too-long
+                            success = await _firmware_send_data_block(nickname, int(chunk_gap), block, progress, step, # pylint: disable=line-too-long
+                                                                      report_step, next_report_at)
                         else:
                             await asyncio.sleep(BLOCK_WRITE_GAP)
                         if success is True:
@@ -1260,7 +1263,9 @@ async def firmware_upload(nickname: int, firmware: list) -> bool: # pylint: disa
                         if success is True:
                             break
                     progress = progress + step
-                    update_progress(progress)
+                    if progress >= next_report_at[0]:
+                        update_progress(progress)
+                        next_report_at[0] += report_step
                     if success is False:
                         break
                 update_progress(0.98)

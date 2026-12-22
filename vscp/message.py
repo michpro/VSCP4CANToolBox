@@ -270,9 +270,7 @@ class Message:
 
 
     def flush(self):
-        """
-        Clears all messages from the queue.
-        """
+        """Clears all messages from the queue."""
         _messages.clear()
 
 
