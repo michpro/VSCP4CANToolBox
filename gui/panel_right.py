@@ -122,7 +122,7 @@ class Messages(ctk.CTkFrame): # pylint: disable=too-many-ancestors
             cast(Any, handle).display(values)
 
 
-    def insert(self, row_data):
+    def insert(self, row_data, apply_filter=True):
         """
         Insert new message rows into the treeview.
 
@@ -130,8 +130,11 @@ class Messages(ctk.CTkFrame): # pylint: disable=too-many-ancestors
             row_data: A list of values representing the message data to display.
                       Each item in row_data is a dict with 'values' key containing:
                       [timestamp, dir, id, priority, class, type, data]
+            apply_filter: Forwarded to insert_items; False skips per-row
+                      filter evaluation (bulk flush paths that hide
+                      everything anyway). Default True (unchanged behavior).
         """
-        self.messages.insert_items(row_data)
+        self.messages.insert_items(row_data, apply_filter=apply_filter)
 
         # Notify observers about new messages (e.g. Action triggers)
         for item in row_data:
@@ -173,10 +176,11 @@ class Messages(ctk.CTkFrame): # pylint: disable=too-many-ancestors
     async def _auto_discover_node(self, node_id: int):
         """
         Asynchronously fetches info for a new node and updates the list.
+
         Only adds the node if valid GUID and MDF are retrieved.
 
         Args:
-            node_id (int): The ID of the node to discover.
+            node_id: The ID of the node to discover.
         """
         try:
             # Attempt to fetch full node info
@@ -397,6 +401,18 @@ class EventInfo(ctk.CTkFrame): # pylint: disable=too-few-public-methods, too-man
 
         font = ctk.CTkFont(family='Ubuntu Mono', size=16)
         temp_fg_color = tuple(self._fg_color) if isinstance(self._fg_color, list) else self._fg_color
+        # Overlay: no layout space, blends with the textbox background.
+        self._unit_bar = ctk.CTkFrame(self.parent, fg_color=temp_fg_color)
+        self._unit_label = ctk.CTkLabel(self._unit_bar, text='Unit:')
+        self._unit_label.pack(side='left', padx=(0, 5))
+        self._unit_combo = ctk.CTkComboBox(self._unit_bar, values=[], width=110,
+                                          state='readonly',
+                                          fg_color=temp_fg_color,
+                                          bg_color=temp_fg_color,
+                                          command=self._on_unit_selected)
+        self._unit_combo.pack(side='left')
+        self._last_data = []
+        self._unit_ids = []
         self.event_info_box = ctk.CTkTextbox(self.parent, font=font, border_spacing=1, width=480, fg_color=temp_fg_color)
         self.event_info_box.pack(padx=(5, 5), pady=(5, 5), side='top', anchor='nw', fill='both', expand=True)
         self.event_info_box.bind("<Button-1>", lambda e: 'break')
@@ -404,18 +420,51 @@ class EventInfo(ctk.CTkFrame): # pylint: disable=too-few-public-methods, too-man
         # pylint: enable=line-too-long
 
 
-    def display(self, data: list) -> None:
-        # pylint: disable=line-too-long
-        """
-        Decode and display the provided event data.
-
-        Parses the Class, Type, and Data bytes to generate a human-readable
-        description of the event.
+    def _unit_options(self, class_id: int, type_id: int) -> list:
+        """Return [(unit_id, symbol)] of convertible units for (class, type).
 
         Args:
-            data: A list containing raw message fields (timestamp, dir, id, priority, class, type, data).
+            class_id: VSCP class id (class 65 is mapped to class 10 keys).
+            type_id: VSCP type id.
+
+        Returns:
+            list: Sorted (unit_id, symbol) pairs; [] when the table is missing.
         """
-        # pylint: enable=line-too-long
+        try:
+            from vscp import units as units_mod
+        except ImportError:  # pragma: no cover - missing generated table
+            return []
+        # Class 65 mirrors class-10 numbering; the table has class-10 keys.
+        lookup = (10, type_id) if 65 == class_id else (class_id, type_id)
+        out = []
+        for (c, t, u), info in units_mod.UNITS.items():
+            if (c, t) == lookup and info.get('convertible'):
+                symbol = info.get('symbol') or info.get('name')
+                out.append((u, '%s' % symbol))
+        return sorted(out, key=lambda item: item[0])
+
+
+    def _on_unit_selected(self, _choice) -> None:
+        """Re-renders the last event in the combo-box unit.
+
+        Args:
+            _choice: Selected combo text (unused; read back from the widget).
+        """
+        if not self._last_data or not self._unit_ids:
+            return
+        label = self._unit_combo.get()
+        match = [u for (u, text) in self._unit_ids if text == label]
+        display_unit = match[0] if match else None
+        self._render(self._last_data, display_unit)
+
+
+    def _render(self, data: list, display_unit: int = None) -> None:
+        """Decodes raw fields; converts measurements to display_unit.
+
+        Args:
+            data: Row values [timestamp, dir, id, prio, class, type, data_str].
+            display_unit: Target unit id for measurements (None = native).
+        """
         self.event_info_box.configure(state='normal')
         self.event_info_box.delete('1.0', 'end')
         if 0 != len(data):
@@ -423,14 +472,52 @@ class EventInfo(ctk.CTkFrame): # pylint: disable=too-few-public-methods, too-man
             class_id = dictionary.class_id(data[4])
             type_id = dictionary.type_id(class_id, data[5])
             dlc = [int(val, 0) for val in data[6].split()]
-            info = dictionary.parse_data(class_id, type_id, dlc)
+            info = dictionary.parse_data(class_id, type_id, dlc,
+                                         display_unit=display_unit)
             val = ''
             for idx, item in enumerate(info):
-                val += item[0].ljust(descr_len)[:descr_len] if 0 != idx else item[0] + (os.linesep * 2) # pylint: disable=line-too-long
-                if 0 != idx:
+                if 0 == idx:
+                    val += item[0] + (os.linesep * 2)
+                else:
+                    # No padding: the floating unit combo sits over the
+                    # blank line / first data row's empty right side
+                    # (values are short and left-aligned), so nothing
+                    # needs shifting.
+                    val += item[0].ljust(descr_len)[:descr_len]
                     val += item[1] + os.linesep
             self.event_info_box.insert('end', val)
         self.event_info_box.configure(state='disabled')
+
+
+    def display(self, data: list) -> None:
+        # pylint: disable=line-too-long
+        """Decodes the event; overlays a unit selector for measurements.
+
+        Args:
+            data: Raw message fields (timestamp, dir, id, priority, class, type, data).
+        """
+        # pylint: enable=line-too-long
+        self._last_data = list(data) if data else []
+        self._unit_ids = []
+        display_unit = None
+        if 0 != len(data):
+            try:
+                class_id = dictionary.class_id(data[4])
+                type_id = dictionary.type_id(class_id, data[5])
+                self._unit_ids = self._unit_options(class_id, type_id)
+            except (ValueError, KeyError, IndexError):
+                self._unit_ids = []
+        if self._unit_ids:
+            # Below the header line, clear of the scrollbar.
+            self._unit_combo.configure(values=[text for (_, text) in self._unit_ids])
+            self._unit_combo.set(self._unit_ids[0][1])
+            display_unit = self._unit_ids[0][0]
+            self._unit_bar.place(relx=1.0, rely=0.055, anchor='ne',
+                                 x=-24, y=2)
+            self._unit_bar.lift()
+        else:
+            self._unit_bar.place_forget()
+        self._render(self._last_data, display_unit)
 
 
 class RightPanel(ctk.CTkFrame): # pylint: disable=too-few-public-methods, too-many-ancestors, too-many-instance-attributes
@@ -469,11 +556,12 @@ class RightPanel(ctk.CTkFrame): # pylint: disable=too-few-public-methods, too-ma
         self.info = EventInfo(self.info_panel)
         add_event_info_handle(self.info)
 
-        # Initialize the filter configuration window (hidden by default)
+        # Filter window: built once, shown on demand (starts hidden).
         self.filters_window = MessageFilters(self, self.messages.messages)
         self._filters_active = False
 
-        # Initialize the actions configuration window (hidden by default)
+        # Actions window: also owns the reactive engine, so it must exist
+        # before incoming rows are dispatched to it.
         self.actions_window = MessageActions(self)
 
         # Register actions engine to process incoming messages for reactive triggers
