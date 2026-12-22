@@ -572,10 +572,10 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
         contains the character 'w'.
 
         Args:
-            row_id (str): The ID of the row in the treeview.
-            col_key (str): The key of the column being clicked.
-            current_value (str): The current value in the cell.
-            row_data (dict): Dictionary of all values in the row (keyed by column names).
+            _row_id: The ID of the row in the treeview.
+            col_key: The key of the column being clicked.
+            _current_value: The current value in the cell.
+            row_data: Dictionary of all values in the row (keyed by column names).
 
         Returns:
             bool: True if editing is allowed, False otherwise.
