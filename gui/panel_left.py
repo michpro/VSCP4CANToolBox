@@ -473,6 +473,8 @@ class Neighbours(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
         self.selected_row_id = ''
         self.parent = parent
         self.config_window = None
+        # Nicknames the sweeper marked suspect (greyed until next cycle).
+        self._suspect_ids: set = set()
 
         header = [('node', 'Node', 75, 75, 'center', 'w'),
                   ('description', '', 356, 356, 'center', 'w'),
@@ -560,9 +562,25 @@ class Neighbours(ctk.CTkFrame): # pylint: disable=too-many-ancestors, too-many-i
         if len(data) > 0:
             self.neighbours.insert_items(data, auto_scroll=False)
 
+        # Grey rows the sweeper marked suspect (removed next cycle if silent).
+        suspect = getattr(self, '_suspect_ids', set())
+        if suspect:
+            for child_id in self.neighbours.treeview.get_children():
+                try:
+                    text = self.neighbours.treeview.item(child_id, 'text')
+                    nid = int(text.strip('►◄'), 16)
+                except (ValueError, AttributeError):
+                    continue
+                if nid in suspect:
+                    self.neighbours.set_item_style(child_id, fg_color='gray')
+
 
     def _item_deselect(self, event):
-        """Handle double-click to deselect an item in the treeview."""
+        """Deselects the double-clicked row.
+
+        Args:
+            event: Mouse event (x, y used for row identification).
+        """
         selected_rows = self.neighbours.treeview.selection()
         row_clicked = self.neighbours.treeview.identify('row', event.x, event.y)
         index = selected_rows.index(row_clicked) if row_clicked in selected_rows else -1
