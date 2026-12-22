@@ -65,7 +65,9 @@ class Messages(ctk.CTkFrame): # pylint: disable=too-many-ancestors
                  ]
         self.widget = ctk.CTkFrame(parent, fg_color='transparent')
         self.widget.pack(padx=(0, 4), pady=4, fill='both', expand=True)
-        self.messages = CTkTreeview(self.widget, header, xscroll=False)
+        # Trailing window: the widget renders recent rows, the Python
+        # store keeps everything for save/filter.
+        self.messages = CTkTreeview(self.widget, header, xscroll=False, window_size=5000)
         self.messages.pack(padx=2, pady=2, fill='both', expand=True)
         self.messages.treeview.bind('<Double-Button-1>', self.item_deselect)
         self.messages.treeview.bind('<Button-3>', lambda event: self._show_menu(event, self.dropdown))
