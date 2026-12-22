@@ -130,8 +130,8 @@ def _notify_node_id_observers(old_id: int, new_id: int) -> None:
     Notifies all registered observers of a node ID change.
 
     Args:
-        old_id (int): The previous node ID.
-        new_id (int): The updated node ID.
+        old_id: The previous node ID.
+        new_id: The updated node ID.
     """
     for observer in _node_id_observers:
         observer(old_id, new_id)
@@ -142,7 +142,7 @@ def guid_str(guid: list) -> str:
     Converts a GUID list of integers to a colon-separated string.
 
     Args:
-        guid (list): List of 16 byte values.
+        guid: List of 16 byte values.
 
     Returns:
         str: String representation (e.g., "FF:00:...")
@@ -155,7 +155,7 @@ def set_this_node_nickname(nickname: int):
     Sets the nickname for the host/controller node.
 
     Args:
-        nickname (int): The nickname ID (0-254).
+        nickname: The nickname ID (0-254).
     """
     global _this_nickname # pylint: disable=global-statement
     _this_nickname = max(min(254, nickname), 0)
@@ -176,7 +176,7 @@ def is_node_on_list(nickname: int) -> bool:
     Checks if a node with the given nickname exists in the internal node list.
 
     Args:
-        nickname (int): The nickname to check.
+        nickname: The nickname to check.
 
     Returns:
         bool: True if found, False otherwise.
@@ -257,11 +257,11 @@ def send_vscp_event(priority_name: str, class_name: str, type_name: str, data: l
     Constructs and sends an arbitrary VSCP event to the bus.
 
     Args:
-        priority_name (str): VSCP Priority (e.g., 'Normal low', 'Highest').
-        class_name (str): The VSCP Class name.
-        type_name (str): The VSCP Type name.
-        data (list): The list of raw payload bytes.
-        nickname (int, optional): Custom origin node ID. Defaults to the host controller's nickname.
+        priority_name: VSCP Priority (e.g., 'Normal low', 'Highest').
+        class_name: The VSCP Class name.
+        type_name: The VSCP Type name.
+        data: The list of raw payload bytes.
+        nickname: Custom origin node ID. Defaults to the host controller's nickname.
     """
     vscp_msg = {
         'class':        {'id': None,    'name': class_name},
@@ -281,7 +281,7 @@ async def probe_node(nickname: int):
     Sends a NEW_NODE_ONLINE message and waits for a PROBE_ACK.
 
     Args:
-        nickname (int): The nickname to probe.
+        nickname: The nickname to probe.
 
     Returns:
         int or None: The confirmed nickname if found, otherwise None.
@@ -339,7 +339,7 @@ async def get_node_info(nickname: int) -> dict: # pylint: disable=too-many-branc
     Sends WHO_IS_THERE and collects multi-part responses.
 
     Args:
-        nickname (int): The nickname of the target node.
+        nickname: The nickname of the target node.
 
     Returns:
         dict: A dictionary containing 'id', 'isHardCoded', 'guid', and 'mdf'.
@@ -558,8 +558,8 @@ async def set_nickname(old_nickname: int, new_nickname: int) -> bool:
     Attempts to change a node's nickname.
 
     Args:
-        old_nickname (int): The current nickname of the target node.
-        new_nickname (int): The desired new nickname.
+        old_nickname: The current nickname of the target node.
+        new_nickname: The desired new nickname.
 
     Returns:
         bool: True if the NICKNAME_ACCEPTED response was received, False otherwise.
@@ -830,10 +830,10 @@ async def extended_page_read_register(nickname: int, page: int, register_id: int
     Reads data from registers using the Extended Page Protocol.
 
     Args:
-        nickname (int): The target node.
-        page (int): The register page (16-bit).
-        register_id (int): The starting register ID (8-bit).
-        number_of_regs (int, optional): Number of registers to read. Defaults to reading until end of page.
+        nickname: The target node.
+        page: The register page (16-bit).
+        register_id: The starting register ID (8-bit).
+        number_of_regs: Number of registers to read. Defaults to reading until end of page.
                                         0 means read 256 registers.
 
     Returns:
@@ -910,8 +910,8 @@ async def _firmware_enter_bootloader_mode(nickname: int, bootloader_type: int) -
     Internal function used by `firmware_upload`.
 
     Args:
-        nickname (int): The target node.
-        bootloader_type (int): Type of bootloader.
+        nickname: The target node.
+        bootloader_type: Type of bootloader.
 
     Returns:
         dict: A tuple containing (flash_block_size, number_of_blocks) if successful, None otherwise.
@@ -968,8 +968,8 @@ async def _firmware_send_start_data_block(nickname: int, block_id: int) -> bool:
     Initiates the transmission of a firmware data block.
 
     Args:
-        nickname (int): The target node.
-        block_id (int): The index of the block.
+        nickname: The target node.
+        block_id: The index of the block.
 
     Returns:
         bool: True if acknowledged (ACK), False otherwise.
@@ -1126,8 +1126,8 @@ async def _firmware_send_program_data_block(nickname: int, block_id: int) -> boo
     Commands the node to program the recently received data block into flash.
 
     Args:
-        nickname (int): The target node.
-        block_id (int): The ID of the block to program.
+        nickname: The target node.
+        block_id: The ID of the block to program.
 
     Returns:
         bool: True if programming was acknowledged, False otherwise.

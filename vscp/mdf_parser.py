@@ -45,7 +45,7 @@ class MdfParser:
         structure accordingly.
 
         Args:
-            data (str): The MDF content as a string (XML or JSON).
+            data: The MDF content as a string (XML or JSON).
         """
         try:
             # Use strip() to handle potential whitespace before the first tag
@@ -92,7 +92,7 @@ class MdfParser:
         Extracts a variable value, potentially handling language selection.
 
         Args:
-            lang (str): The language code key to retrieve if var is a dictionary.
+            lang: The language code key to retrieve if var is a dictionary.
             var: The variable to parse (dict or value).
 
         Returns:
@@ -931,7 +931,7 @@ class MdfParser:
         Helper method to extract and format a valuelist from a register or bit item.
 
         Args:
-            source_item (dict): The dictionary containing the 'valuelist' key.
+            source_item: The dictionary containing the 'valuelist' key.
 
         Returns:
             list: A list of processed value dictionaries, or an empty list.

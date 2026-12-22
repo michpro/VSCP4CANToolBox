@@ -160,7 +160,7 @@ class Message:
         into a single integer suitable for the CAN arbitration ID.
 
         Args:
-            msg (dict): A dictionary containing VSCP message attributes.
+            msg: A dictionary containing VSCP message attributes.
 
         Returns:
             np.uint32: The constructed 29-bit CAN identifier, or 0 if an error occurs.
@@ -201,7 +201,7 @@ class Message:
         Stops incoming messages from being appended to the internal queue.
 
         Args:
-            flush (bool, optional): If True, clears the existing message queue. Defaults to False.
+            flush: If True, clears the existing message queue. Defaults to False.
         """
         global _feeder_allowed # pylint: disable=global-statement
         _feeder_allowed = False
@@ -284,7 +284,7 @@ class Message:
         the underlying physical driver if the bus is active.
 
         Args:
-            msg (dict): The VSCP message dictionary to send. Should contain 'data'
+            msg: The VSCP message dictionary to send. Should contain 'data'
                         and other VSCP attributes.
 
         Returns:

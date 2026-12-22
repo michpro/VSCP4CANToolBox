@@ -292,7 +292,7 @@ class Dictionary:
         Retrieves the ID for a given priority name.
 
         Args:
-            name (str): The name of the priority.
+            name: The name of the priority.
 
         Returns:
             int: The priority ID, or the lowest priority ID if not found.
@@ -308,7 +308,7 @@ class Dictionary:
         Retrieves the name for a given priority ID.
 
         Args:
-            var (int): The priority ID.
+            var: The priority ID.
 
         Returns:
             str: The priority name, or 'UNKNOWN' if not found.
@@ -324,7 +324,7 @@ class Dictionary:
         Retrieves the name for a given VSCP Class ID.
 
         Args:
-            var (int): The VSCP Class ID.
+            var: The VSCP Class ID.
 
         Returns:
             str: The class name, or 'UNKNOWN' if not found.
@@ -340,7 +340,7 @@ class Dictionary:
         Retrieves the ID for a given VSCP Class name.
 
         Args:
-            name (str): The VSCP Class name.
+            name: The VSCP Class name.
 
         Returns:
             int: The class ID, or UNKNOWN_VALUE if not found.
@@ -356,8 +356,8 @@ class Dictionary:
         Retrieves the name for a given VSCP Type ID within a specific Class.
 
         Args:
-            class_id (int): The VSCP Class ID.
-            type_id (int): The VSCP Type ID.
+            class_id: The VSCP Class ID.
+            type_id: The VSCP Type ID.
 
         Returns:
             str: The type name, or 'UNKNOWN' if not found.
@@ -374,7 +374,7 @@ class Dictionary:
 
         Args:
             class_ (int or str): The VSCP Class ID or Class Name.
-            type_ (str): The VSCP Type name.
+            type_: The VSCP Type name.
 
         Returns:
             int: The type ID, or UNKNOWN_VALUE if not found.
@@ -1632,9 +1632,9 @@ class Dictionary:
         Dispatches conversion to specific method based on data_type string.
 
         Args:
-            data_type (str): The type string (e.g., 'int', 'float').
-            data (list): The raw data.
-            units (dict): Optional units dictionary.
+            data_type: The type string (e.g., 'int', 'float').
+            data: The raw data.
+            units: Optional units dictionary.
 
         Returns:
             str: The converted string representation.

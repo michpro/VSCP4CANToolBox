@@ -106,7 +106,7 @@ class Driver: # pylint: disable=too-many-instance-attributes
         with the provided VSCP callbacks.
 
         Args:
-            vscp_callbacks (list): A list of callback functions (or VSCP objects)
+            vscp_callbacks: A list of callback functions (or VSCP objects)
                                    to handle incoming messages.
 
         Returns:
@@ -193,11 +193,11 @@ class Driver: # pylint: disable=too-many-instance-attributes
         Updates the configuration settings if provided values are not empty or zero.
 
         Args:
-            bitrate (int, optional): The CAN bus bitrate.
-            interface (str, optional): The interface name (e.g., 'pcan', 'slcan').
-            channel (str, optional): The channel identifier.
-            bus (str, optional): The bus identifier (backend specific).
-            address (str, optional): The device address.
+            bitrate: The CAN bus bitrate.
+            interface: The interface name (e.g., 'pcan', 'slcan').
+            channel: The channel identifier.
+            bus: The bus identifier (backend specific).
+            address: The device address.
         """
         if interface:
             self.interface = interface
@@ -291,8 +291,8 @@ class Driver: # pylint: disable=too-many-instance-attributes
         the given interface type (e.g. device IDs or COM ports).
 
         Args:
-            interface (str): The name of the interface to scan.
-            fast_scan_only (bool): If True, skips slow probing methods (e.g. opening COM ports).
+            interface: The name of the interface to scan.
+            fast_scan_only: If True, skips slow probing methods (e.g. opening COM ports).
 
         Returns:
             bool: True if at least one channel was found, False otherwise.
