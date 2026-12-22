@@ -32,7 +32,7 @@ class Callback(MessageWriter):
         Initializes the Callback instance.
 
         Args:
-            cb (list, optional): A list of callback functions to be triggered
+            cb: A list of callback functions to be triggered
                 upon message reception. Defaults to None.
         """
         self.write_to_file = False
@@ -48,7 +48,7 @@ class Callback(MessageWriter):
         and passes the resulting dictionary to all registered callback functions.
 
         Args:
-            msg (can.message.Message): The received CAN message.
+            msg: The received CAN message.
         """
         if msg.is_extended_id is True:
             message = VSCPMsg()
@@ -73,5 +73,5 @@ class Callback(MessageWriter):
         Handles errors that occur during message processing.
 
         Args:
-            exc (Exception): The exception that was raised.
+            exc: The exception that was raised.
         """
