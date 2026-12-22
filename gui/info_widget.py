@@ -1,6 +1,8 @@
 """
-Provides custom Tkinter/CustomTkinter widgets for displaying HTML-formatted text
-arranged in tables or scrollable frames.
+Provides custom Tkinter/CustomTkinter widgets for HTML-formatted text.
+
+The widgets display HTML-formatted text arranged in tables or scrollable
+frames.
 
 Classes:
     SimpleHTMLParser: Parses basic HTML tags for Tkinter Text widgets.
@@ -21,18 +23,16 @@ import customtkinter as ctk
 
 
 class SimpleHTMLParser(HTMLParser):
-    """
-    Parses basic HTML tags (b, i, u) and applies corresponding Tkinter text tags.
-    """
+    """Parses basic HTML tags (b, i, u) and applies corresponding Tkinter text tags."""
 
-    def __init__(self, text_widget, font_family, font_size):
+    def __init__(self, text_widget: tk.Text, font_family: str, font_size: int):
         """
         Initialize the parser with target widget and font settings.
 
         Args:
-            text_widget (tk.Text): The text widget to insert parsed content into.
-            font_family (str): Font family for the tags.
-            font_size (int): Font size for the tags.
+            text_widget: The text widget to insert parsed content into.
+            font_family: Font family for the tags.
+            font_size: Font size for the tags.
         """
         super().__init__()
         self.text_widget = text_widget
@@ -45,20 +45,33 @@ class SimpleHTMLParser(HTMLParser):
 
 
     def handle_starttag(self, tag, attrs):
-        """Track active styling tags."""
+        """Track active styling tags.
+
+        Args:
+            tag: HTML tag name.
+            attrs: Attribute list (unused; only b/i/u matter).
+        """
         if tag in ["b", "i", "u"]:
             self.active_tags.append(tag)
 
 
     def handle_endtag(self, tag):
-        """Remove tags from active list upon closing."""
+        """Remove tags from active list upon closing.
+
+        Args:
+            tag: HTML tag name.
+        """
         if tag in ["b", "i", "u"]:
             if tag in self.active_tags:
                 self.active_tags.remove(tag)
 
 
     def handle_data(self, data):
-        """Insert text with currently active style tags."""
+        """Insert text with currently active style tags.
+
+        Args:
+            data: Text chunk between tags.
+        """
         if not data:
             return
         tags = []
@@ -80,22 +93,24 @@ class SimpleHTMLParser(HTMLParser):
 
 class RichTextLabel(ctk.CTkFrame): # pylint: disable=too-many-ancestors
     """
-    A read-only Text widget wrapped in a Frame, capable of rendering simple HTML
-    and automatically adjusting its height to fit the content.
+    A read-only Text widget wrapped in a Frame, capable of rendering simple HTML.
+
+    Automatically adjusts its height to fit the content.
     """
 
-    def __init__(self, master, text="", font_size=11, text_color=None, bg_color=None, width_chars=30, **kwargs): # pylint: disable=line-too-long, too-many-arguments, too-many-positional-arguments
+    def __init__(self, master, text: str = "", font_size: int = 11, text_color: str | None = None,
+                 bg_color: str | None = None, width_chars: int = 30, **kwargs): # pylint: disable=line-too-long, too-many-arguments, too-many-positional-arguments
         """
         Initialize the RichTextLabel.
 
         Args:
             master: Parent widget.
-            text (str): HTML formatted text to display.
-            font_size (int): Base font size.
-            text_color (str): Text color (optional, auto-detected if None).
-            bg_color (str): Background color (optional).
-            width_chars (int): Width of the widget in characters.
-            **kwargs: Additional arguments for CTkFrame.
+            text: HTML formatted text to display.
+            font_size: Base font size.
+            text_color: Text color (optional, auto-detected if None).
+            bg_color: Background color (optional).
+            width_chars: Width of the widget in characters.
+            kwargs: Additional arguments for CTkFrame.
         """
         super().__init__(master, fg_color=bg_color, **kwargs)
 
@@ -129,6 +144,7 @@ class RichTextLabel(ctk.CTkFrame): # pylint: disable=too-many-ancestors
     def fit_height(self):
         """
         Adjusts the widget height based on the number of display lines.
+
         Ignores resizing if the widget is not yet rendered (width < 10).
         """
         if self.winfo_width() < 10:
@@ -143,8 +159,9 @@ class RichTextLabel(ctk.CTkFrame): # pylint: disable=too-many-ancestors
 
 class AutoScrollableFrame(ctk.CTkFrame): # pylint: disable=too-many-ancestors
     """
-    A frame that automatically shows or hides a vertical scrollbar depending on
-    whether the content exceeds the visible area.
+    A frame that shows or hides a vertical scrollbar automatically.
+
+    Visibility follows whether the content exceeds the visible area.
     """
 
     def __init__(self, master, fg_color=None, **kwargs):
@@ -164,6 +181,9 @@ class AutoScrollableFrame(ctk.CTkFrame): # pylint: disable=too-many-ancestors
         if self.bg_color is None:
             self.bg_color = ctk.ThemeManager.theme["CTkFrame"]["fg_color"]
 
+        self._check_job = None
+        self._probe = False
+
         canvas_bg_hex = self._apply_appearance_mode(self.bg_color)
 
         self.canvas = tk.Canvas(self, highlightthickness=0, bg=canvas_bg_hex, bd=0)
@@ -177,6 +197,11 @@ class AutoScrollableFrame(ctk.CTkFrame): # pylint: disable=too-many-ancestors
 
         self.scrollable_content.bind("<Configure>", self._on_content_configure)
         self.canvas.bind("<Configure>", self._on_canvas_configure)
+        # A hide landing while the panel is unmapped (tab switch, window
+        # withdrawn, rebuild) is deferred: the state is re-checked when
+        # the canvas becomes visible again, otherwise a stale scrollbar
+        # stays gridded over content that fits.
+        self.canvas.bind("<Map>", lambda _e: self._check_scrollbar(), add="+")
 
         self.canvas.bind_all("<MouseWheel>", self._on_mouse_wheel)
         self.canvas.bind_all("<Button-4>", self._on_mouse_wheel)
@@ -184,35 +209,110 @@ class AutoScrollableFrame(ctk.CTkFrame): # pylint: disable=too-many-ancestors
 
 
     def _on_content_configure(self, _event):
-        """Update scroll region when content changes."""
+        """Update scroll region when content changes.
+
+        Args:
+            _event: Tk Configure event (unused).
+        """
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))
         self._check_scrollbar()
 
 
     def _on_canvas_configure(self, event):
-        """Ensure the inner frame matches the canvas width."""
+        """Ensure the inner frame matches the canvas width.
+
+        Args:
+            event: Tk Configure event carrying the new canvas width.
+        """
         self.canvas.itemconfig(self.canvas_window, width=event.width)
         self._check_scrollbar()
 
 
     def _check_scrollbar(self):
-        """Toggle scrollbar visibility based on content vs canvas height."""
+        """Schedule a coalesced, double-checked scrollbar visibility pass.
+
+        The comparison must not trust a single winfo_height() read:
+        during a geometry pass it reports transient values (a 43 px
+        content on a 47 px canvas measures 28 px mid-layout), so one
+        synchronous check flips the scrollbar, the flip's width change
+        reflows wrapped text and re-triggers Configure — forever.
+        Two consecutive idle reads must agree before anything moves;
+        when they disagree the layout is still moving and the next
+        Configure re-checks.
+        """
+        if self._check_job is not None:
+            return
         try:
-            if self.scrollable_content.winfo_reqheight() > self.canvas.winfo_height():
-                if not self.scrollbar.winfo_ismapped():
+            self._check_job = self.after_idle(self._check_scrollbar_probe)
+        except Exception: # pylint: disable=broad-exception-caught
+            self._check_job = None
+
+
+    def _scrollbar_needed(self) -> bool:
+        """Whether the content currently exceeds the canvas height."""
+        result = False
+        try:
+            result = self.scrollable_content.winfo_reqheight() > self.canvas.winfo_height()
+        except Exception: # pylint: disable=broad-exception-caught
+            result = False
+        return result
+
+
+    def _check_scrollbar_probe(self):
+        """First idle read: remembers the decision, confirms on the next."""
+        self._check_job = None
+        try:
+            self._probe = self._scrollbar_needed()
+            self._check_job = self.after_idle(self._check_scrollbar_apply)
+        except Exception: # pylint: disable=broad-exception-caught
+            self._check_job = None
+
+
+    def _check_scrollbar_apply(self):
+        """Second idle read: toggles only when both reads agree.
+
+        Symmetric threshold — show when the content overflows, hide as
+        soon as it fits. A bigger hide margin would pin the scrollbar
+        visible forever: fit_to_content leaves only 4 px of margin, so
+        a 12 px hysteresis can never hide it. Decisions use the grid
+        state, not winfo_ismapped() (a transient: 0 while the panel is
+        hidden), so a toggle attempted off-screen is not silently lost.
+        """
+        self._check_job = None
+        try:
+            if self._scrollbar_needed() != self._probe:
+                return
+            if self._probe:
+                if not self.scrollbar.grid_info():
                     self.scrollbar.grid(row=0, column=1, sticky="ns")
             else:
-                if self.scrollbar.winfo_ismapped():
+                if self.scrollbar.grid_info():
                     self.scrollbar.grid_forget()
         except Exception: # pylint: disable=broad-exception-caught
             pass
 
 
+    def destroy(self):
+        """Cancel the pending scrollbar check before tearing down."""
+        job = self._check_job
+        self._check_job = None
+        if job is not None:
+            try:
+                self.after_cancel(job)
+            except Exception: # pylint: disable=broad-exception-caught
+                pass
+        super().destroy()
+
+
     def _on_mouse_wheel(self, event):
         """
         Handle mouse wheel scrolling.
+
         Wrapped in try-except to prevent TclError (bad window path) when bind_all
         triggers on destroyed widgets.
+
+        Args:
+            event: Tk wheel event (num 4/5 on X11, delta elsewhere).
         """
         try:
             if self.scrollbar.winfo_ismapped():
@@ -227,22 +327,24 @@ class AutoScrollableFrame(ctk.CTkFrame): # pylint: disable=too-many-ancestors
 class RichTextTable(ctk.CTkFrame): # pylint: disable=too-many-ancestors
     """
     Renders a data structure (Header -> Rows -> Footer) using RichTextLabels.
+
     Manages column widths dynamically based on data['col_widths'] or constructor defaults.
     """
 
-    def __init__(self, master, data, font_size=11, col1_width=None, col2_width=None, fg_color=None, **kwargs): # pylint: disable=line-too-long, too-many-arguments, too-many-positional-arguments
+    def __init__(self, master, data: dict, font_size: int = 11, col1_width: int | None = None,
+                 col2_width: int | None = None, fg_color=None, **kwargs): # pylint: disable=line-too-long, too-many-arguments, too-many-positional-arguments
         """
         Initialize the RichTextTable.
 
         Args:
             master: Parent widget.
-            data (dict): Dictionary containing 'header', 'rows' (list of tuples), 'footer',
-                         and optional 'col_widths'.
-            font_size (int): Font size for the text.
-            col1_width (int): Minimum width for the first column.
-            col2_width (int): Minimum width for the second column.
+            data: Dictionary containing 'header', 'rows' (list of tuples), 'footer',
+                  and optional 'col_widths'.
+            font_size: Font size for the text.
+            col1_width: Minimum width for the first column.
+            col2_width: Minimum width for the second column.
             fg_color: Background color.
-            **kwargs: Additional arguments for CTkFrame.
+            kwargs: Additional arguments for CTkFrame.
         """
         super().__init__(master, fg_color=fg_color, **kwargs)
         self.font_size = font_size
@@ -261,7 +363,12 @@ class RichTextTable(ctk.CTkFrame): # pylint: disable=too-many-ancestors
 
 
     def _apply_column_config(self, col1_width, col2_width):
-        """Applies grid configuration for columns."""
+        """Applies grid configuration for columns.
+
+        Args:
+            col1_width: Min width for column 0; None shares space equally.
+            col2_width: Min width for column 1; None shares space equally.
+        """
         if col1_width is None and col2_width is None:
             # 50% / 50% split
             self.grid_columnconfigure(0, weight=1, uniform="equal_cols", minsize=0)
@@ -276,7 +383,12 @@ class RichTextTable(ctk.CTkFrame): # pylint: disable=too-many-ancestors
 
 
     def _build_ui(self, data):
-        """Constructs the table rows from the provided data dictionary."""
+        """Constructs the table rows from the provided data dictionary.
+
+        Args:
+            data: {'header', 'rows' (list of (key, value)), 'footer',
+                optional 'col_widths': (w1, w2)}.
+        """
         # 1. Check if data overrides column widths
         widths = data.get("col_widths")
         if widths and isinstance(widths, (list, tuple)) and len(widths) == 2:
@@ -316,9 +428,12 @@ class RichTextTable(ctk.CTkFrame): # pylint: disable=too-many-ancestors
             self.managed_labels.append(lbl)
 
 
-    def set_data(self, data):
+    def set_data(self, data: dict):
         """
         Replaces the current table content with new data and refreshes layout.
+
+        Args:
+            data: Table data (header/rows/footer/col_widths).
         """
         for widget in self.winfo_children():
             widget.destroy()
@@ -331,6 +446,7 @@ class RichTextTable(ctk.CTkFrame): # pylint: disable=too-many-ancestors
     def update_layout(self):
         """
         Refreshes the height of all child labels to fit their content.
+
         Should be called when the container is resized or data changes.
         """
         for lbl in self.managed_labels:
@@ -340,21 +456,24 @@ class RichTextTable(ctk.CTkFrame): # pylint: disable=too-many-ancestors
 class ScrollableInfoTable(ctk.CTkFrame): # pylint: disable=too-many-ancestors
     """
     High-level widget that integrates the AutoScrollableFrame with the RichTextTable.
+
     Supports rounded corners via 'corner_radius' which adds internal padding to prevent clipping.
     """
 
-    def __init__(self, master, data, font_size=11, col1_width=None, col2_width=None, fg_color=None, corner_radius=None, **kwargs): # pylint: disable=line-too-long, too-many-arguments, too-many-positional-arguments
+    def __init__(self, master, data: dict, font_size: int = 11, col1_width: int | None = None,
+                 col2_width: int | None = None, fg_color=None, corner_radius: int | None = None, **kwargs): # pylint: disable=line-too-long, too-many-arguments, too-many-positional-arguments
         """
         Initialize the ScrollableInfoTable.
 
         Args:
             master: Parent widget.
             data: Data dictionary for the table.
-            font_size (int): Font size.
-            col1_width, col2_width: Column widths.
+            font_size: Font size.
+            col1_width: Width of the first column (None = share equally).
+            col2_width: Width of the second column (None = share equally).
             fg_color: Background color.
-            corner_radius (int): Corner radius for the frame.
-            **kwargs: Additional arguments for CTkFrame.
+            corner_radius: Corner radius for the frame.
+            kwargs: Additional arguments for CTkFrame.
         """
         super().__init__(master, fg_color=fg_color, corner_radius=corner_radius, **kwargs)
 
@@ -390,7 +509,11 @@ class ScrollableInfoTable(ctk.CTkFrame): # pylint: disable=too-many-ancestors
 
 
     def _schedule_layout_update(self, _event):
-        """Debounce layout updates to avoid performance issues during resize."""
+        """Debounce layout updates to avoid performance issues during resize.
+
+        Args:
+            _event: Tk Configure event (unused).
+        """
         if self._resize_job:
             self.after_cancel(self._resize_job)
         self._resize_job = self.after(50, self._perform_layout_update)
@@ -400,9 +523,33 @@ class ScrollableInfoTable(ctk.CTkFrame): # pylint: disable=too-many-ancestors
         self.table.update_layout()
 
 
-    def update_data(self, data):
+    def update_data(self, data: dict):
         """
         Updates the table with new data.
+
         Supports 'col_widths': (w1, w2) in data dictionary to override layout.
+
+        Args:
+            data: Table data passed to the inner RichTextTable.
         """
         self.table.set_data(data)
+
+    def fit_to_content(self, max_height: int = 400) -> None:
+        """Shrinks the canvas to the content height (DM-style short info).
+
+        A bare tk.Canvas reports ~265 px desired height regardless of
+        content, which leaves a tall empty block above the editor when
+        the info holds only 1-2 rows (e.g. DM Location). Call after
+        update_data to clamp the canvas to the real content height.
+        Tabs with rich info (Registers) skip this and keep the default.
+
+        Args:
+            max_height: Upper clamp in pixels (content taller than this
+                keeps scrolling instead of growing the panel).
+        """
+        try:
+            self.update_idletasks()
+            content_h = self.scroll_frame.scrollable_content.winfo_reqheight()
+            self.scroll_frame.canvas.configure(height=min(max(1, content_h + 4), max_height))
+        except Exception:  # pylint: disable=broad-except
+            pass
