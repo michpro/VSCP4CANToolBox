@@ -1,9 +1,7 @@
 """
 VSCP Message Module.
 
-This module provides the Message class for handling VSCP (Very Simple Control Protocol)
-messages over CAN. It includes utilities for parsing CAN IDs into VSCP attributes,
-preparing CAN IDs from VSCP message structures, and managing a simple message queue.
+Message queue over CAN: parse ID, feeder, signaled ACK waits.
 
 @file message.py
 @copyright SPDX-FileCopyrightText: Copyright 2024-2026 by Michal Protasowicki
@@ -14,6 +12,8 @@ preparing CAN IDs from VSCP message structures, and managing a simple message qu
 
 
 from typing import cast
+import asyncio
+import threading
 import numpy as np
 import can
 import phy
@@ -35,32 +35,84 @@ VSCP_MSG_PRIORITY_MASK      = 0x00000007 << VSCP_MSG_PRIORITY_SHIFT
 _messages: list = []
 _feeder_allowed: bool = False
 
+# Signaled ACK waits: the notifier thread wakes the asyncio waiter via
+# loop.call_soon_threadsafe (asyncio.Event is not thread-safe). Arming is
+# per-wait, so a stale set cannot leak into the next wait.
+_ack_predicate = None
+_ack_event: asyncio.Event | None = None
+_ack_loop: asyncio.AbstractEventLoop | None = None
+_ack_lock = threading.Lock()
 
-def feeder(msg: dict):
-    """
-    Feeds a received message into the internal message queue.
 
-    This function checks if the feeder is allowed and if the message direction
-    is 'RX' before appending it to the global `_messages` list.
+def arm_ack_wait(predicate) -> None:
+    """Arms (or disarms, with None) the ACK signal for the next wait.
+
+    Must run in the waiting task; creates the event on the running loop.
 
     Args:
-        msg (dict): The message dictionary containing message details and direction.
+        predicate: Callable receiving a VSCP message dict; True wakes
+            the waiter. None disarms.
+    """
+    global _ack_predicate, _ack_event, _ack_loop # pylint: disable=global-statement
+    with _ack_lock:
+        _ack_predicate = predicate
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            loop = None
+        _ack_loop = loop
+        if predicate is None or loop is None:
+            _ack_event = None
+        else:
+            _ack_event = asyncio.Event()
+            _ack_event.clear()
+
+
+def ack_event() -> asyncio.Event | None:
+    """Armed ACK event for the current wait, or None when disarmed."""
+    with _ack_lock:
+        return _ack_event
+
+
+def notify_ack() -> None:
+    """Wakes the armed waiter via the captured loop (any thread)."""
+    with _ack_lock:
+        event = _ack_event
+        loop = _ack_loop
+    if event is not None and loop is not None:
+        try:
+            loop.call_soon_threadsafe(event.set)
+        except RuntimeError:
+            pass
+
+
+def feeder(msg: dict):
+    """Appends RX messages to the queue; wakes the waiter on predicate match.
+
+    Non-matching frames only land in the queue, so foreign bus traffic
+    never causes a false wakeup.
+
+    Args:
+        msg: Message dict with direction info ('dir' == 'RX' to queue).
     """
     if _feeder_allowed is True and msg['dir'] == 'RX':
         _messages.append(msg)
+        with _ack_lock:
+            predicate = _ack_predicate
+        if predicate is not None:
+            try:
+                match = predicate(msg)
+            except Exception: # pylint: disable=broad-exception-caught
+                match = False
+            if True is match:
+                notify_ack()
 
 
 class Message:
-    """
-    Manages VSCP message creation, parsing, transmission, and buffering.
-
-    This class provides methods to convert between raw CAN IDs and structured
-    VSCP message dictionaries. It also manages a global message queue (feeder)
-    for received messages.
-    """
+    """VSCP message: CAN ID conversion, transmit, feeder queue."""
 
     def __init__(self) -> None:
-        """Initializes the Message instance."""
+        """Creates the message helper (feeder starts disabled)."""
 
 
     def parse_id(self, can_id: np.uint32) -> dict:
@@ -70,8 +122,12 @@ class Message:
         Extracts the VSCP Class, Type, Nickname, Hardcoded bit, and Priority
         from the given CAN Identifier.
 
+        Only the ID-derived fields are produced here; the transport layer
+        adds 'data', 'dataLen', 'timestamp' and 'dir' when the frame arrives
+        (see vscp.callback.Callback.on_message_received).
+
         Args:
-            can_id (np.uint32): The 29-bit extended CAN identifier.
+            can_id: The 29-bit extended CAN identifier.
 
         Returns:
             dict: A dictionary containing the parsed VSCP attributes:
