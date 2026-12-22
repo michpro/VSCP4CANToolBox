@@ -8,6 +8,7 @@ pywin32;sys_platform == 'win32'
 uptime
 pyserial
 pyusb
+libusb;sys_platform == 'win32'
 python-can==4.5.0
 gs_usb;sys_platform == 'win32'
 pillow

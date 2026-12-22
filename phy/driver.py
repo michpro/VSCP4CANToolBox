@@ -19,7 +19,39 @@ from can.bus import BusState
 import can
 import usb.core
 import usb.util
+import usb.backend.libusb1 as _usb_backend
 import vscp
+
+
+def _ensure_usb_backend():
+    """Finds the libusb DLL shipped by the `libusb` PyPI package.
+
+    Without it usb.core.find() raises NoBackendError on machines without
+    a system-wide libusb. Returns None when unavailable (caller falls
+    back to a plain usb.core.find).
+    """
+    try:
+        import libusb as _libusb_pkg
+        from pathlib import Path as _Path
+        _dll_dir = _Path(_libusb_pkg.__file__).resolve().parent
+        for _cand in (_dll_dir / "_platform" / "windows" / "x86_64",
+                      _dll_dir / "_platform" / "windows" / "x86",
+                      _dll_dir / "_platform" / "windows",
+                      _dll_dir):
+            if not _cand.is_dir():
+                continue
+            for _dll in list(_cand.glob("libusb-1.0.dll")) + \
+                    list(_cand.glob("libusb*.dll")):
+                _be = _usb_backend.get_backend(
+                    find_library=lambda _x, _p=str(_dll): _p)
+                if _be is not None:
+                    return _be
+    except Exception:  # noqa: BLE001 — backend optional
+        pass
+    return None
+
+
+_USB_BACKEND = _ensure_usb_backend()
 
 
 class Driver: # pylint: disable=too-many-instance-attributes
@@ -35,7 +67,10 @@ class Driver: # pylint: disable=too-many-instance-attributes
 
     def __init__(self):
         """
-        Initializes the Driver instance with default settings.
+        Builds the default configuration and runs the initial interface scan.
+
+        The scan is fast-only: probing serial ports here would hang startup
+        on a Bluetooth port whose device is offline (see find_interface_channels).
         """
         self.notifier = None
         self.is_phy_initialized = False
@@ -205,8 +240,14 @@ class Driver: # pylint: disable=too-many-instance-attributes
         for iface in native_ifaces:
             match iface:
                 case 'gs_usb':
-                    # Rely on PyUSB to find the backend (e.g. WinUSB via system libusb wrapper)
-                    canable = usb.core.find(idVendor=0x1D50, idProduct=0x606F)
+                    # Bundled libusb first, system backend as fallback.
+                    if _USB_BACKEND is not None:
+                        canable = usb.core.find(idVendor=0x1D50,
+                                                idProduct=0x606F,
+                                                backend=_USB_BACKEND)
+                    else:
+                        canable = usb.core.find(idVendor=0x1D50,
+                                                idProduct=0x606F)
                     if canable is not None:
                         self.interfaces['canable'] = iface
                 case 'socketcan':
