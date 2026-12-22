@@ -20,6 +20,7 @@ import customtkinter as ctk
 import vscp
 from .common import set_app_icon
 from .tooltip import ToolTip
+from gui.action_match import matching_actions, parse_data_bytes
 
 
 class MessageActions(ctk.CTkToplevel): # pylint: disable=too-many-instance-attributes
@@ -30,9 +31,14 @@ class MessageActions(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
     be transmitted (Manual, Periodic, or Reactive to another event).
     """
 
-    def __init__(self, parent): # pylint: disable=too-many-statements
+    def __init__(self, parent: ctk.CTk): # pylint: disable=too-many-statements
         # pylint: disable=line-too-long
-        """Initialize the actions configuration window."""
+        """
+        Builds the Actions Configuration window (form + active action list).
+
+        Args:
+            parent: Parent widget/window.
+        """
         super().__init__(parent)
 
         self.rx_param_map = {}
@@ -123,7 +129,7 @@ class MessageActions(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
         self.target_payload_frame = ctk.CTkScrollableFrame(self.target_payload_wrapper, label_text="Payload Parameters")
         self.target_payload_frame.grid(row=0, column=0, sticky="nsew", padx=5, pady=0)
 
-        # Initialize combo boxes state
+        # Target combos start on the first class so the type list is populated.
         if self.all_classes:
             self.target_class_combo.set(self.all_classes[0])
             self._on_target_class_change(self.all_classes[0])
@@ -182,7 +188,13 @@ class MessageActions(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
     # --- Input Validation / Trace Factory ---
 
     def _apply_number_validation(self, var, max_val, placeholder='* ANY *'): # pylint: disable=too-many-branches
-        """Active interactive string validator logic ensuring limits and proper Hex format."""
+        """Active interactive string validator logic ensuring limits and proper Hex format.
+
+        Args:
+            var: Tk StringVar holding the entry text (rewritten in place).
+            max_val: Upper bound for the numeric value.
+            placeholder: Text that means "no input" and is left untouched.
+        """
         s = var.get()
         if not s or s == placeholder:
             return
@@ -222,13 +234,25 @@ class MessageActions(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
 
 
     def _on_focus_in_any(self, _event, entry, placeholder="* ANY *"):
-        """Clear placeholder on focus."""
+        """Clear placeholder on focus.
+
+        Args:
+            _event: Tk focus event (unused).
+            entry: Entry widget.
+            placeholder: Text treated as "empty".
+        """
         if entry.get() == placeholder:
             entry.delete(0, "end")
 
 
     def _on_focus_out_any(self, _event, entry, placeholder="* ANY *"):
-        """Restore placeholder if empty on focus lost."""
+        """Restore placeholder if empty on focus lost.
+
+        Args:
+            _event: Tk focus event (unused).
+            entry: Entry widget.
+            placeholder: Text restored when the entry is blank.
+        """
         if not entry.get().strip():
             entry.insert(0, placeholder)
 
@@ -290,7 +314,11 @@ class MessageActions(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
     # --- UI Callbacks ---
 
     def _on_target_class_change(self, selected_class):
-        """Update Target Type combo based on selected Class."""
+        """Update Target Type combo based on selected Class.
+
+        Args:
+            selected_class: VSCP class name picked in the combo.
+        """
         types_list = vscp.dictionary.class_types(selected_class)
         if types_list:
             type_names = sorted([t['type'] for t in types_list])
@@ -304,7 +332,11 @@ class MessageActions(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
 
 
     def _on_target_type_change(self, _): # pylint: disable=too-many-locals, too-many-branches, too-many-statements
-        """Generate input fields for event payload based on dictionary definition."""
+        """Generate input fields for event payload based on dictionary definition.
+
+        Args:
+            _: Selected type name (unused; read back from the combo).
+        """
         # Clear existing entries
         for widget in self.target_payload_frame.winfo_children():
             widget.destroy()
@@ -420,7 +452,11 @@ class MessageActions(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
 
 
     def _on_react_type_change(self, selected_type): # pylint: disable=too-many-locals
-        """Generate input fields for reactive payload based on dictionary definition."""
+        """Generate input fields for reactive payload based on dictionary definition.
+
+        Args:
+            selected_type: VSCP type name picked in the trigger combo.
+        """
         if not hasattr(self, 'react_payload_frame') or not self.react_payload_frame.winfo_exists():
             return
 
@@ -499,7 +535,11 @@ class MessageActions(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
 
     def _on_trigger_mode_change(self, mode): # pylint: disable=too-many-statements
         # pylint: disable=line-too-long
-        """Switch trigger configuration UI based on selected mode."""
+        """Switch trigger configuration UI based on selected mode.
+
+        Args:
+            mode: 'Manual', 'Periodic' or 'Reactive'.
+        """
         for widget in self.trigger_frame.winfo_children():
             widget.destroy()
         self.trigger_widgets.clear()
@@ -597,7 +637,15 @@ class MessageActions(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
     # --- Action Logic ---
 
     def _parse_int_input(self, val_str, placeholder="* ANY *"):
-        """Helper to parse user input safely to int, handling dec and hex."""
+        """Helper to parse user input safely to int, handling dec and hex.
+
+        Args:
+            val_str: Raw entry text.
+            placeholder: Text that means "no input".
+
+        Returns:
+            int | None: Parsed value, or None when empty/invalid.
+        """
         val_str = val_str.strip()
         if not val_str or val_str == placeholder:
             return None
@@ -714,7 +762,11 @@ class MessageActions(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
 
 
     def _edit_action(self, action_id): # pylint: disable=too-many-branches, too-many-statements
-        """Loads action details back into the Builder and removes it from the list."""
+        """Loads action details back into the Builder and removes it from the list.
+
+        Args:
+            action_id: Id of the action to edit.
+        """
         action = next((a for a in self.actions if a['id'] == action_id), None)
         if not action:
             return
@@ -800,7 +852,12 @@ class MessageActions(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
 
 
     def _execute_action(self, action_id, rx_data_bytes=None):
-        """Generates raw payload and sends the VSCP event."""
+        """Generates raw payload and sends the VSCP event.
+
+        Args:
+            action_id: Id of the action to run.
+            rx_data_bytes: Triggering frame payload for dynamic RX args.
+        """
         action = next((a for a in self.actions if a['id'] == action_id), None)
         if not action or action['paused']:
             return
@@ -840,7 +897,11 @@ class MessageActions(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
 
 
     def _schedule_periodic(self, action_id):
-        """Self-rescheduling loop for periodic actions."""
+        """Self-rescheduling loop for periodic actions.
+
+        Args:
+            action_id: Id of the periodic action.
+        """
         action = next((a for a in self.actions if a['id'] == action_id), None)
         # Stop loop if action deleted
         if not action:
@@ -856,72 +917,19 @@ class MessageActions(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
 
 
     def process_incoming_message(self, values): # pylint: disable=too-many-locals, too-many-branches
+        """Fires reactive actions matching this incoming row.
+
+        Args:
+            values: Treeview row values [timestamp, dir, id, prio, class,
+                type, data_str].
         """
-        Evaluate reactive actions against incoming messages.
-        `values` is expected to be [timestamp, dir, id_hex, prio, class, type, data_str]
-        """
-        # We only care about RX messages (incoming)
-        if len(values) < 7 or values[1] != 'RX':
-            return
-
-        msg_node = int(values[2], 16) if isinstance(values[2], str) else values[2]
-        msg_class = values[4]
-        msg_type = values[5]
-
-        # Parse data bytes from string "0x01 0x02 ..."
-        data_bytes = []
-        if isinstance(values[6], str):
-            try:
-                data_bytes = [int(x, 16) for x in values[6].split() if x.startswith('0x')]
-            except ValueError:
-                pass
-
-        for action in self.actions:
-            if action['trigger_type'] != 'Reactive' or action['paused']:
-                continue
-
-            cfg = action['trigger_cfg']
-
-            # Check Class
-            if cfg['class'] is not None and cfg['class'] != msg_class:
-                continue
-
-            # Check Type
-            if cfg['type'] is not None and cfg['type'] != msg_type:
-                continue
-
-            # Check Node
-            if cfg['node'] is not None and cfg['node'] != msg_node:
-                continue
-
-            # Check Data Filters dynamically based on lengths and offsets
-            match = True
-            payload_matchers = cfg.get('payload_match', [])
-
-            for m in payload_matchers:
-                offset = m['offset']
-                length = m['length']
-                expected_val = m['value']
-
-                # Verify message is long enough
-                if len(data_bytes) < offset + length:
-                    match = False
-                    break
-
-                # Extract bytes and convert to integer value for comparison
-                val_bytes = bytes(data_bytes[offset : offset + length])
-                val_int = int.from_bytes(val_bytes, 'big')
-
-                if val_int != expected_val:
-                    match = False
-                    break
-
-            if match:
-                delay = cfg.get('delay', 0)
-                if delay > 0:
-                    self.after(delay, lambda aid=action['id'], db=data_bytes: self._execute_action(aid, rx_data_bytes=db)) # pylint: disable=line-too-long
-                else:
-                    self._execute_action(action['id'], rx_data_bytes=data_bytes)
+        for action in matching_actions(getattr(self, 'actions', []), values):
+            data_bytes = parse_data_bytes(values[6]) if 6 < len(values) else []
+            delay = action.get('trigger_cfg', {}).get('delay', 0)
+            if delay > 0:
+                self.after(delay, lambda aid=action['id'], db=data_bytes: self._execute_action(aid, rx_data_bytes=db)) # pylint: disable=line-too-long
+            else:
+                self._execute_action(action['id'], rx_data_bytes=data_bytes)
 
 
     # --- Action List Management ---
