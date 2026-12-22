@@ -79,7 +79,8 @@ The tool offers a range of functions essential for deploying VSCP-based automati
 
 * **Decision Matrix:** Viewer and editor for the node's internal Decision Matrix (DM), covering the standard Level I rows, the EXTENSION rows and the NEXT GENERATION rule set. Rows are edited in place (match by class/type, action and parameter) with a detail panel per row.
 
-  The EXTENSION and NEXT GENERATION forms are non-standard extensions of the [vscp-arduino](https://github.com/BlueAndi/vscp-arduino) library by BlueAndi (not part of the VSCP specification); the standard Level I rows follow the specification.
+  > [!NOTE]
+  > EXTENSION and NEXT GENERATION rows are BlueAndi extensions of [vscp-arduino](https://github.com/BlueAndi/vscp-arduino), not part of the VSCP specification. Standard Level I rows follow the specification.
 
   <details>
   <summary>📷 View Decision Matrix (click to expand)</summary>
