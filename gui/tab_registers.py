@@ -139,9 +139,61 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
             self.registers.insert_items(result, auto_scroll=False)
 
 
+    def _notify_remote_vars(self):
+        """
+        Re-decode remote variables from the fresh snapshot.
+
+        The registers tab owns the bus snapshot; RemoteVarsTab renders
+        from it. Wired in node_config (None when the tab runs solo).
+        """
+        peer = getattr(self, 'remote_vars_tab', None)
+        refresh = getattr(peer, 'refresh_from_registers', None)
+        if callable(refresh):
+            try:
+                refresh()
+            except Exception: # pylint: disable=broad-except
+                pass
+
+
+    def _apply_remote_read(self, page: int, offset: int, raw: list):
+        """
+        Store bus bytes read by the RemoteVars tab (shared snapshot).
+
+        The remote-variables tab reads multi-byte spans directly; the
+        same bytes land here so the Registers tab shows identical values
+        (both tabs, same bus data). No bus traffic, snapshot only.
+
+        Args:
+            page: Register page.
+            offset: Start address of the span.
+            raw: Verified bytes from the device.
+        """
+        try:
+            data = getattr(self, 'registers_data', None)
+            if not isinstance(data, dict):
+                return
+            page_regs = data.get(int(page), None)
+            if not isinstance(page_regs, dict):
+                return
+            for pos, val in enumerate(bytes(raw)):
+                addr = int(offset) + pos
+                reg = page_regs.get(addr, None)
+                if isinstance(reg, dict):
+                    hex_value = f'0x{int(val) & 0xFF:02X}'
+                    reg['value'] = hex_value
+                    reg['to_sync'] = vscp.mdf.sync_read
+                    self._update_treeview_value(int(page), addr, hex_value,
+                                                set_sync=vscp.mdf.sync_read)
+        except (ValueError, TypeError, AttributeError):
+            pass
+
+
     def _on_treeview_click(self, event):
         """
         Handles click events on the treeview to deselect items if clicked on empty space.
+
+        Args:
+            event: Tk click event (y coordinate identifies the row).
         """
         if not self.registers.treeview.identify_row(event.y):
             self.registers.treeview.selection_remove(self.registers.treeview.selection())
@@ -151,12 +203,13 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
     async def _execute_read_registers(self, registers_map: dict, start_progress: float = 0.0) -> None: # pylint: disable=line-too-long, too-many-locals, too-many-branches, too-many-statements
         """
         Helper method to execute read operations for a provided map of registers.
+
         Handles node probing, chunking, reading from VSCP, and UI updates.
 
         Args:
-            registers_map (dict): A dictionary where keys are page numbers (int)
+            registers_map: A dictionary where keys are page numbers (int)
                                   and values are lists of register addresses (int) to read.
-            start_progress (float): Initial progress bar value (0.0 to 1.0).
+            start_progress: Initial progress bar value (0.0 to 1.0).
         """
         vscp.set_async_work(True)
         update_progress(start_progress)
@@ -243,15 +296,17 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
 
         vscp.set_async_work(False)
         update_progress(1.0)
+        self._notify_remote_vars()
 
 
     async def _execute_write_registers(self, registers_map: dict) -> None: # pylint: disable=too-many-locals, too-many-branches, too-many-statements
         """
         Helper method to execute write operations for a provided map of registers.
+
         Handles node probing, chunking, writing to VSCP, verification, and UI updates.
 
         Args:
-            registers_map (dict): A dictionary where keys are page numbers (int)
+            registers_map: A dictionary where keys are page numbers (int)
                                   and values are dictionaries mapping address (int) to value (int).
         """
         vscp.set_async_work(True)
@@ -336,12 +391,17 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
 
         vscp.set_async_work(False)
         update_progress(1.0)
+        self._notify_remote_vars()
 
 
     async def _read_all_registers(self, start_progress: float = 0.0) -> None:
         """
         Reads all registers defined in the MDF.
+
         Prepares the registers map and delegates to _execute_read_registers.
+
+        Args:
+            start_progress: Progress value to start from (0.0-1.0).
         """
         # Prepare map of all registers: {page: [list_of_addresses]}
         registers_to_read = {}
@@ -355,6 +415,7 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
     async def _read_selected_registers(self):
         """
         Reads only the registers currently selected in the Treeview.
+
         Prepares the registers map and delegates to _execute_read_registers.
         """
         selection = self.registers.treeview.selection()
@@ -390,6 +451,7 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
     async def _write_selected_registers(self):
         """
         Writes registers currently selected in the Treeview that are marked for sync.
+
         Prepares the registers map and delegates to _execute_write_registers.
         """
         selection = self.registers.treeview.selection()
@@ -432,6 +494,7 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
     async def _write_all_registers(self):
         """
         Writes all registers marked for sync in the entire register map.
+
         Prepares the registers map and delegates to _execute_write_registers.
         """
         registers_to_write = {}
@@ -451,9 +514,7 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
 
 
     async def _prepare_registers_data(self):
-        """
-        Initializes register data from MDF and triggers the first read from device.
-        """
+        """Initializes register data from MDF and triggers the first read from device."""
         update_progress(0.0)
         vscp.set_async_work(True)
         update_progress(0.05)
@@ -469,15 +530,18 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
         await self._read_all_registers(start_progress=progress)
 
 
-    def _update_treeview_value(self, page, reg_addr, hex_value, set_sync=None):
+    def _update_treeview_value(self, page: int, reg_addr: int, hex_value: str, set_sync: str | None = None):
         """
         Updates a specific register value in the Treeview.
 
+        Refreshes the detail panel when the row holds focus, so the
+        side panel never shows a stale value after a re-read.
+
         Args:
-            page (int): The register page.
-            reg_addr (int): The register address.
-            hex_value (str): The new value formatted as a hex string.
-            set_sync (str): If not None, sets the 'toSync' column to this value.
+            page: The register page.
+            reg_addr: The register address.
+            hex_value: The new value formatted as a hex string.
+            set_sync: If not None, sets the 'toSync' column to this value.
         """
         page_text = f'Page {page:d}' if page >= 0 else 'Standard regs'
         reg_text = f'0x{reg_addr:02X}'
@@ -494,11 +558,13 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
                         if set_sync is not None:
                             self.registers.treeview.set(reg_item, column='toSync', value=set_sync)
 
+                        if reg_item == self.registers.treeview.focus():
+                            self._update_registers_info(None)
                         is_updated = True
                         break
 
 
-    def _can_edit_cell(self, _row_id, col_key, _current_value, row_data):
+    def _can_edit_cell(self, _row_id, col_key: str, _current_value, row_data: dict):
         """
         Callback to determine if a cell is editable.
 
@@ -525,6 +591,12 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
     def _format_input(self, text):
         """
         Dynamically format entry text (e.g., uppercase hex values).
+
+        Args:
+            text: Current entry text.
+
+        Returns:
+            str: Text with a lowercase '0x' prefix and uppercase digits.
         """
         if text.lower().startswith('0x'):
             return text[:2].lower() + text[2:].upper()
@@ -534,6 +606,14 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
     def _validate_input(self, input_str, row_id=None, _col_key=None):  # pylint: disable=too-many-return-statements, too-many-branches
         """
         Validate input format and max limits during keystrokes.
+
+        Args:
+            input_str: Proposed entry content.
+            row_id: Treeview row being edited (limits come from it).
+            _col_key: Column key (unused).
+
+        Returns:
+            bool: True when the keystroke may land.
         """
         input_lower = input_str.lower()
 
@@ -599,17 +679,18 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
         return True
 
 
-    def _on_cell_edit(self, row_id, _col_key, _old_val, _new_val, _row_data): # pylint: disable=too-many-branches, too-many-statements, too-many-locals
+    def _on_cell_edit(self, row_id: str, _col_key, _old_val, _new_val, _row_data): # pylint: disable=too-many-branches, too-many-statements, too-many-locals
         """
         Callback executed after a cell has been edited.
+
         Validates the input value and limits.
 
         Args:
-            row_id (str): The ID of the edited row.
-            col_key (str): The key of the edited column.
-            old_val (any): The previous value.
-            new_val (any): The new value set in the cell.
-            row_data (dict): Dictionary of all values in the row.
+            row_id: The ID of the edited row.
+            _col_key: The key of the edited column.
+            _old_val: The previous value.
+            _new_val: The new value set in the cell.
+            _row_data: Dictionary of all values in the row.
         """
         result = False
         try: # pylint: disable=too-many-nested-blocks
@@ -745,7 +826,14 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
             _: The event object (unused).
         """
         def format_hex(value):
-            """Helper to safely format a value to HEX string. Returns None if value is missing."""
+            """Helper to safely format a value to HEX string. Returns None if value is missing.
+
+            Args:
+                value: int, '0x..' string or plain string.
+
+            Returns:
+                str | None: '0xHH' text, str(value) when unparsable, None when empty.
+            """
             if value is None or value == "":
                 return None
             try:
@@ -819,15 +907,16 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
             pass
 
 
-    def _create_dynamic_widgets(self, data, page, register): # pylint: disable=too-many-locals, too-many-branches, too-many-statements
+    def _create_dynamic_widgets(self, data: dict, page: int, register: int): # pylint: disable=too-many-locals, too-many-branches, too-many-statements
         """
-        Creates dynamic widgets (ComboBox for valuelist, CheckBoxes for bits)
-        based on the register data.
+        Creates dynamic widgets for the register data.
+
+        Widgets are a ComboBox for a valuelist or CheckBoxes for bits.
 
         Args:
-            data (dict): The data dictionary for the specific register from MDF.
-            page (int): The page number of the register.
-            register (int): The address of the register.
+            data: The data dictionary for the specific register from MDF.
+            page: The page number of the register.
+            register: The address of the register.
         """
         for widget in self.dynamic_frame.winfo_children():
             widget.destroy()
@@ -903,7 +992,6 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
                                            values=combo_values,
                                            command=on_combo_change,
                                            state="readonly",
-                                           width=330,
                                            bg_color=self.container_bg_color,
                                            fg_color=self.container_bg_color)
                 combobox.pack(side='top', fill='x', padx=5, pady=5)
@@ -993,7 +1081,13 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
     def _update_register_value_from_widget(self, page, register, new_int_value):
         """
         Updates the register value from a dynamic widget interaction.
+
         Updates internal data, treeview, and the info panel.
+
+        Args:
+            page: Register page.
+            register: Register address.
+            new_int_value: New numeric value written by the widget.
         """
         hex_val = f'0x{new_int_value:02X}'
 
@@ -1129,7 +1223,11 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
     def _close_popup(self, event=None):
         """
         Close the popup menu and unbind click event.
+
         Checks if click was inside the popup before closing.
+
+        Args:
+            event: Tk click event, or None for a forced close.
         """
         if event:
             # If click occurred inside the dropdown frame, do not close
