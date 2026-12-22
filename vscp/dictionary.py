@@ -90,6 +90,7 @@ class Dictionary:
     def get_event_parameters(self, class_var, type_var) -> list: # pylint: disable=too-many-locals
         """
         Retrieves a list of parameters required to construct the event data.
+
         Used for generating UI input fields dynamically.
 
         Args:
@@ -140,9 +141,7 @@ class Dictionary:
 
 
     def _get_type_constraints(self, data_type: str, length: int, defined_choices=None): # pylint: disable=too-many-return-statements
-        """
-        Calculates the valid range or choices for a given data type.
-        """
+        """Calculates the valid range or choices for a given data type."""
         # 1. If explicit choices are provided in the definition, return them formatted
         if defined_choices:
             if isinstance(defined_choices, dict):
@@ -2225,221 +2224,189 @@ _class_1_measurement = [
                                                                          }},    # Count
     {'type': 'LENGTH',                              'id': 2,    'descr': {'str': 'Length/Distance',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'm'}           # meter
+                                                                          'uni': {}           # meter
                                                                          }},    # Length/Distance
     {'type': 'MASS',                                'id': 3,    'descr': {'str': 'Mass',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'kg'}          # kilogram
+                                                                          'uni': {}          # kilogram
                                                                          }},    # Mass
     {'type': 'TIME',                                'id': 4,    'descr': {'str': 'Time',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 's',               # seconds
-                                                                                  1: 'ms',              # milliseconds
-                                                                                  2: {'t': 'dtime2'},   # y-y-m-d-h-m-s (binary) conversion
-                                                                                  3: {'t': 'timeHMS'}}  # string: "HHMMSS"
+                                                                          'uni': {2: {'t': 'dtime2'}, 3: {'t': 'timeHMS'}}  # string: "HHMMSS"
                                                                          }},    # Time
     {'type': 'ELECTRIC_CURRENT',                    'id': 5,    'descr': {'str': 'Electric Current',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'A'}           # ampere
+                                                                          'uni': {}           # ampere
                                                                          }},    # Electric Current
     {'type': 'TEMPERATURE',                         'id': 6,    'descr': {'str': 'Temperature',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'K',           # Kelvin
-                                                                                  1: '°C',          # degree Celsius
-                                                                                  2: '°F'}          # degree Fahrenheit
+                                                                          'uni': {}         # degree Fahrenheit
                                                                          }},    # Temperature
-    {'type': 'AMOUNT_OF_SUBSTANCE',                 'id': 7,    'descr': {'str': 'Electric Current',
+    {'type': 'AMOUNT_OF_SUBSTANCE',                 'id': 7,    'descr': {'str': 'Amount of substance',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'mol'}         # mole (amount of a substance)
+                                                                          'uni': {}         # mole (amount of a substance)
                                                                          }},    # Amount of substance
     {'type': 'INTENSITY_OF_LIGHT',                  'id': 8,    'descr': {'str': 'Luminous Intensity (Intensity of light)',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'cd'}          # candela
+                                                                          'uni': {}          # candela
                                                                          }},    # Luminous Intensity (Intensity of light)
     {'type': 'FREQUENCY',                           'id': 9,    'descr': {'str': 'Frequency',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'Hz'}          # hertz
+                                                                          'uni': {}          # hertz
                                                                          }},    # Frequency
     {'type': 'RADIOACTIVITY',                       'id': 10,   'descr': {'str': 'Radioactivity and other random events',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'Bq',          # becquerel
-                                                                                  1: 'Ci'}          # curie
+                                                                          'uni': {}          # curie
                                                                          }},    # Radioactivity and other random events
     {'type': 'FORCE',                               'id': 11,   'descr': {'str': 'Force',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'N'}           # newton
+                                                                          'uni': {}           # newton
                                                                          }},    # Force
     {'type': 'PRESSURE',                            'id': 12,   'descr': {'str': 'Pressure',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'Pa',          # pascal
-                                                                                  1: 'bar',         # 1 bar ≡ 100 kPa
-                                                                                  2: 'psi'}         # pound per square inch
+                                                                          'uni': {}         # pound per square inch
                                                                          }},    # Pressure
     {'type': 'ENERGY',                              'id': 13,   'descr': {'str': 'Energy',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'J',           # joule
-                                                                                  1: 'kWh',         # kilowatt hour
-                                                                                  2: 'Wh',          # watt hour
-                                                                                  3: 'eV'}          # electron volt
+                                                                          'uni': {}          # electron volt
                                                                          }},    # Energy
     {'type': 'POWER',                               'id': 14,   'descr': {'str': 'Power',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'W',           # watt
-                                                                                  1: 'HP (met)',    # horse power metric
-                                                                                  2: 'HP (imp)'}    # horse power imperial
+                                                                          'uni': {}    # horse power imperial
                                                                          }},    # Power
     {'type': 'ELECTRICAL_CHARGE',                   'id': 15,   'descr': {'str': 'Electrical Charge',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'C'}           # coulomb
+                                                                          'uni': {}           # coulomb
                                                                          }},    # Electrical Charge
     {'type': 'ELECTRICAL_POTENTIAL',                'id': 16,   'descr': {'str': 'Electrical Potential (Voltage)',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'V'}           # volt
+                                                                          'uni': {}           # volt
                                                                          }},    # Electrical Potential (Voltage)
     {'type': 'ELECTRICAL_CAPACITANCE',              'id': 17,   'descr': {'str': 'Electrical Capacitance',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'F'}           # farad
+                                                                          'uni': {}           # farad
                                                                          }},    # Electrical Capacitance
     {'type': 'ELECTRICAL_RESISTANCE',               'id': 18,   'descr': {'str': 'Electrical Resistance',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'Ω'}           # ohm
+                                                                          'uni': {}          # ohm
                                                                          }},    # Electrical Resistance
     {'type': 'ELECTRICAL_CONDUCTANCE',              'id': 19,   'descr': {'str': 'Electrical Conductance',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'S'}           # siemens
+                                                                          'uni': {}           # siemens
                                                                          }},    # Electrical Conductance
     {'type': 'MAGNETIC_FIELD_STRENGTH',             'id': 20,   'descr': {'str': 'Magnetic Field Strength',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'H [A/m]',     # amperes per meter
-                                                                                  1: 'Oe'}          # oersted
+                                                                          'uni': {}          # oersted
                                                                          }},    # Magnetic Field Strength
     {'type': 'MAGNETIC_FLUX',                       'id': 21,   'descr': {'str': 'Magnetic Flux',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'Wb'}          # weber
+                                                                          'uni': {}          # weber
                                                                          }},    # Magnetic Flux
     {'type': 'MAGNETIC_FLUX_DENSITY',               'id': 22,   'descr': {'str': 'Magnetic Flux Density',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'T',           # tesla
-                                                                                  1: 'G'}           # gauss
+                                                                          'uni': {}           # gauss
                                                                          }},    # Magnetic Flux Density
     {'type': 'INDUCTANCE',                          'id': 23,   'descr': {'str': 'Inductance',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'H'}           # henry
+                                                                          'uni': {}           # henry
                                                                          }},    # Inductance
     {'type': 'FLUX_OF_LIGHT',                       'id': 24,   'descr': {'str': 'Luminous Flux',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'lm'}          # lumen
+                                                                          'uni': {}          # lumen
                                                                          }},    # Luminous Flux
     {'type': 'ILLUMINANCE',                         'id': 25,   'descr': {'str': 'Illuminance',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'lx'}          # lux
+                                                                          'uni': {}          # lux
                                                                          }},    # Illuminance
     {'type': 'RADIATION_DOSE_ABSORBED',             'id': 26,   'descr': {'str': 'Radiation dose (absorbed)',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'Gy'}          # gray
+                                                                          'uni': {}          # gray
                                                                          }},    # Radiation dose (absorbed)
     {'type': 'CATALYTIC_ACITIVITY',                 'id': 27,   'descr': {'str': 'Catalytic activity',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'kat'}         # katal - this is a measurement of catalytic activity used in biochemistry
+                                                                          'uni': {}         # katal - this is a measurement of catalytic activity used in biochemistry
                                                                          }},    # Catalytic activity
     {'type': 'VOLUME',                              'id': 28,   'descr': {'str': 'Volume',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'm³',          # cubic meter
-                                                                                  1: 'dm³',         # liter
-                                                                                  2: 'cm³',         # millilitre
-                                                                                  3: '100cm³'}      # decilitre
+                                                                          'uni': {}     # decilitre
                                                                          }},    # Volume
     {'type': 'SOUND_INTENSITY',                     'id': 29,   'descr': {'str': 'Sound intensity',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'W/m²'}        # watt per square meter
+                                                                          'uni': {}       # watt per square meter
                                                                          }},    # Sound intensity
     {'type': 'ANGLE',                               'id': 30,   'descr': {'str': 'Angle, direction or similar',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'rad',         # radian
-                                                                                  1: '°',           # degree
-                                                                                  2: '′',           # arcminute
-                                                                                  3: '″'}           # arcseconds
+                                                                          'uni': {}         # arcseconds
                                                                          }},    # Angle, direction or similar
     {'type': 'POSITION',                            'id': 31,   'descr': {'str': 'Position WGS 84',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'λ',           # longitude
-                                                                                  1: 'φ'}           # latitude
+                                                                          'uni': {}          # latitude
                                                                          }},    # Position WGS 84
     {'type': 'SPEED',                               'id': 32,   'descr': {'str': 'Speed',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'm/s',         # meters per second
-                                                                                  1: 'km/h',        # kilometers per hour
-                                                                                  2: 'mph',         # miles per hour
-                                                                                  3: 'kt'}          # nautical knot
+                                                                          'uni': {}          # nautical knot
                                                                          }},    # Speed
     {'type': 'ACCELERATION',                        'id': 33,   'descr': {'str': 'Acceleration',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'm/s²'}        # metre per second squared
+                                                                          'uni': {}       # metre per second squared
                                                                          }},    # Acceleration
     {'type': 'TENSION',                             'id': 34,   'descr': {'str': 'Tension',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'N/m'}         # niuton per meter
+                                                                          'uni': {}         # niuton per meter
                                                                          }},    # Tension
     {'type': 'HUMIDITY',                            'id': 35,   'descr': {'str': 'Damp/moist (Hygrometer reading)',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: '%'}           # relative percentage 0-100%
+                                                                          'uni': {}           # relative percentage 0-100%
                                                                          }},    # Damp/moist (Hygrometer reading)
     {'type': 'FLOW',                                'id': 36,   'descr': {'str': 'Flow',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'm³/s',        # cubic meters/second
-                                                                                  1: 'l/s'}         # liters/second
+                                                                          'uni': {}         # liters/second
                                                                          }},    # Flow
     {'type': 'THERMAL_RESISTANCE',                  'id': 37,   'descr': {'str': 'Thermal resistance',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'K/W'}         # kelvin per watt - (thermal ohm)
+                                                                          'uni': {}         # kelvin per watt - (thermal ohm)
                                                                          }},    # Thermal resistance
     {'type': 'REFRACTIVE_POWER',                    'id': 38,   'descr': {'str': 'Refractive (optical) power',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'dpt'}         # dioptre
+                                                                          'uni': {}         # dioptre
                                                                          }},    # Refractive (optical) power
     {'type': 'DYNAMIC_VISCOSITY',                   'id': 39,   'descr': {'str': 'Dynamic viscosity',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'Pa·s',        # pascal-second
-                                                                                  1: 'Pl',          # poiseuille    1 [Pl] = 1   [Pa·s]
-                                                                                  2: 'P'}           # poise         1 [P]  = 0.1 [Pa·s]
+                                                                          'uni': {}           # poise         1 [P]  = 0.1 [Pa·s]
                                                                          }},    # Dynamic viscosity
     {'type': 'SOUND_IMPEDANCE',                     'id': 40,   'descr': {'str': 'Sound impedance',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'Pa·s/m'}      # rayl
+                                                                          'uni': {}     # rayl
                                                                          }},    # Sound impedance
     {'type': 'SOUND_RESISTANCE',                    'id': 41,   'descr': {'str': 'Sound resistance',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'Pa·s/m³'}     # acoustic ohm
+                                                                          'uni': {}   # acoustic ohm
                                                                          }},    # Sound resistance
     {'type': 'ELECTRIC_ELASTANCE',                  'id': 42,   'descr': {'str': 'Electric elastance',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'F⁻¹'}         # daraf - inverse farad
+                                                                          'uni': {}      # daraf - inverse farad
                                                                          }},    # Electric elastance
     {'type': 'LUMINOUS_ENERGY',                     'id': 43,   'descr': {'str': 'Luminous energy',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'tb'}          # talbot - lumen-second (tb = lm·s)
+                                                                          'uni': {}          # talbot - lumen-second (tb = lm·s)
                                                                          }},    # Luminous energy
     {'type': 'LUMINANCE',                           'id': 44,   'descr': {'str': 'Luminance',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'cd/m²'}       # nit
+                                                                          'uni': {}      # nit
                                                                          }},    # Luminance
     {'type': 'CHEMICAL_CONCENTRATION_MOLAR',        'id': 45,   'descr': {'str': 'Chemical (molar) concentration',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'mol/m³',      # mole per cubic meter
-                                                                                  1: 'ppm',         # parts-per-million
-                                                                                  2: '%'}           # percent
+                                                                          'uni': {}           # percent
                                                                          }},    # Chemical (molar) concentration
     {'type': 'CHEMICAL_CONCENTRATION_MASS',         'id': 46,   'descr': {'str': 'Chemical (mass) concentration',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'kg/m³'}       # kilogram per cubic meter
+                                                                          'uni': {}      # kilogram per cubic meter
                                                                          }},    # Chemical (mass) concentration
     {'type': 'RESERVED47',                          'id': 47,   'descr': {}},   # Reserved
     {'type': 'RESERVED48',                          'id': 48,   'descr': {}},   # Reserved
     {'type': 'DEWPOINT',                            'id': 49,   'descr': {'str': 'Dew Point',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'K',           # Kelvin
-                                                                                  1: '°C',          # degree Celsius
-                                                                                  2: '°F'}          # degree Fahrenheit
+                                                                          'uni': {}         # degree Fahrenheit
                                                                          }},    # Dew Point
     {'type': 'RELATIVE_LEVEL',                      'id': 50,   'descr': {'str': 'Relative Level',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
@@ -2447,74 +2414,63 @@ _class_1_measurement = [
                                                                          }},    # Relative Level
     {'type': 'ALTITUDE',                            'id': 51,   'descr': {'str': 'Altitude',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'm',           # meter
-                                                                                  1: 'ft',          # foot
-                                                                                  2: 'in'}          # inch
+                                                                          'uni': {}          # inch
                                                                          }},    # Altitude
     {'type': 'AREA',                                'id': 52,   'descr': {'str': 'Area',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'm²',          # square metre
-                                                                                  1: 'are',         # 1 are = 100 m²
-                                                                                  2: 'hectare',     # 1 hectare = 100 ares = 10000 m² = 0.01 km²
-                                                                                  3: 'km²'}         # square kilometer
+                                                                          'uni': {}        # square kilometer
                                                                          }},    # Area
     {'type': 'RADIANT_INTENSITY',                   'id': 53,   'descr': {'str': 'Radiant intensity',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'W/sr'}        # watt per steradian
+                                                                          'uni': {}        # watt per steradian
                                                                          }},     # Radiant intensity
     {'type': 'RADIANCE',                            'id': 54,   'descr': {'str': 'Radiance',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'W/(sr·m²)'}   # watt per steradian per square metre
+                                                                          'uni': {} # watt per steradian per square metre
                                                                          }},    # Radiance
     {'type': 'IRRADIANCE',                          'id': 55,   'descr': {'str': 'Irradiance, Exitance, Radiosity',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'W/m²'}        # watt per square metre
+                                                                          'uni': {}       # watt per square metre
                                                                          }},    # Irradiance, Exitance, Radiosity
     {'type': 'SPECTRAL_RADIANCE',                   'id': 56,   'descr': {'str': 'Spectral radiance',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'W·sr⁻¹·m⁻²·nm⁻¹', # watt per steradian per square metre per nanometre
-                                                                                  1: 'W·sr⁻¹·m⁻³',      # watt per steradian per square metre per metre
-                                                                                  2: 'W·sr⁻¹·m⁻²·Hz⁻¹'} # watt per steradian per square metre per hertz
+                                                                          'uni': {}
                                                                          }},    # Spectral radiance
     {'type': 'SPECTRAL_IRRADIANCE',                 'id': 57,   'descr': {'str': 'Spectral irradiance',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'W·m⁻²·nm⁻¹',  # watt per square metre per nanometre
-                                                                                  1: 'W·m⁻³',       # watt per square metre per metre
-                                                                                  2: 'W·m⁻²·Hz⁻¹'}  # watt per square metre per hertz
+                                                                          'uni': {}
                                                                          }},    # Spectral irradiance
     {'type': 'SOUND_PRESSURE',                      'id': 58,   'descr': {'str': 'Sound pressure (acoustic pressure)',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'Pa'}          # pascal
+                                                                          'uni': {}          # pascal
                                                                          }},    # Sound pressure (acoustic pressure)
     {'type': 'SOUND_DENSITY',                       'id': 59,   'descr': {'str': 'Sound energy density',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'Pa'}          # pascal
+                                                                          'uni': {}          # pascal
                                                                          }},    # Sound energy density
     {'type': 'SOUND_LEVEL',                         'id': 60,   'descr': {'str': 'Sound level',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'dB'}          # decibel
+                                                                          'uni': {}          # decibel
                                                                          }},    # Sound level
     {'type': 'DOSE_EQVIVALENT',                     'id': 61,   'descr': {'str': 'Radiation dose (equivalent)',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'Sv',          # sievert
-                                                                                  1: 'rem'}         # Röntgen equivalent in man (1 rem = 0.01 Sv)
+                                                                          'uni': {}         # Röntgen equivalent in man (1 rem = 0.01 Sv)
                                                                          }},    # Radiation dose (equivalent)
     {'type': 'RADIATION_DOSE_EXPOSURE',             'id': 62,   'descr': {'str': 'Radiation dose (exposure)',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'C/kg',        # coulomb per kilogram
-                                                                                  1: 'R'}           # Röntgen
+                                                                          'uni': {}           # Röntgen
                                                                          }},    # Radiation dose (exposure)
     {'type': 'POWER_FACTOR',                        'id': 63,   'descr': {'str': 'Power factor',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'cos φ'}       # power factor
+                                                                          'uni': {}      # power factor
                                                                          }},    # Power factor
     {'type': 'REACTIVE_POWER',                      'id': 64,   'descr': {'str': 'Reactive Power',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'VAr'}         # reactive power
+                                                                          'uni': {}         # reactive power
                                                                          }},    # Reactive Power
     {'type': 'REACTIVE_ENERGY',                     'id': 65,   'descr': {'str': 'Reactive Energy',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: 'kVArh'}       # reactive energy
+                                                                          'uni': {}       # reactive energy
                                                                          }},    # Reactive Energy
 ]
 _class_1_measurement_x1 = [
@@ -2545,20 +2501,15 @@ _class_1_data = [
                                                                          }},    # D/A value
     {'type': 'RELATIVE_STRENGTH',                   'id': 4,    'descr': {'str': 'Relative strength',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: '',            # no unit
-                                                                                  1: 'dB',          # decibel
-                                                                                  2: 'dBV'}         # decibel volts
+                                                                          'uni': {}         # decibel volts
                                                                          }},    # Relative strength
     {'type': 'SIGNAL_LEVEL',                        'id': 5,    'descr': {'str': 'Signal Level',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: '%',           # 0-100 percentage
-                                                                                  1: ''}            # no unit
+                                                                          'uni': {}            # no unit
                                                                          }},    # Signal Level
     {'type': 'SIGNAL_QUALITY',                      'id': 6,    'descr': {'str': 'Signal Quality',
                                                                           'dlc': {0: {'l': 8, 't': 'measdata', 'd': 'Value'}},
-                                                                          'uni': {0: '%',           # 0-100 percentage
-                                                                                  1: '',            # no unit
-                                                                                  2: 'dBm'}         # decibel milliwatts
+                                                                          'uni': {}         # decibel milliwatts
                                                                          }},    # Signal Quality
 ]
 _class_1_information = [
