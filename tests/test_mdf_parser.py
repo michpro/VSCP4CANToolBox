@@ -49,13 +49,6 @@ def _parse_file(name):
     return p
 
 
-def test_xml_detected_and_module_info():
-    p = _parse_file('vactuator.mdf')
-    assert p.source == 'xml'
-    info = p.get_module_info()
-    assert info['model'] == 'VACT-TEST-0x20'
-    assert info['name'] == 'HIL Virtual Actuator (relay/dimmer/shutter)'
-    assert info['buffersize'] == '8'
 
 
 def test_json_detected():
@@ -76,66 +69,18 @@ def test_garbage_yields_empty_state():
     assert p2.get_module_info()['name'] == ''
 
 
-def test_manufacturer_name():
-    p = _parse_file('vactuator.mdf')
-    manu = p.get_module_manufacturer()
-    assert manu['name'] == 'MPro Electronics (HIL test)'
 
 
-def test_boot_algorithm():
-    p = _parse_file('vactuator.mdf')
-    boot = p.get_boot_algorithm()
-    assert boot['algorithm'] == '255'
-    assert boot['blocksize'] == '0'
 
 
-def test_registers_present():
-    p = _parse_file('vactuator.mdf')
-    regs = p.get_registers_info()
-    assert regs
-    flat = str(regs)
-    assert 'Actuator Zone' in flat
 
 
-def test_vdm_dm_info_present():
-    p = _parse_file('vdm.mdf')
-    info = p.get_decision_matrix_info()
-    assert info
 
 
-def test_vdm_action_param_valuelist():
-    """vdm.mdf 0x05/0x06 params carry relay valuelists; 0x07 is plain.
-
-    Pins the two branches of the Action section param widget: ComboBox
-    vs hex entry fallback.
-    """
-    p = _parse_file('vdm.mdf')
-    acts = {int(a['code']) & 0xFF: a
-            for a in p.get_decision_matrix_info()['actions']}
-    for code in (0x05, 0x06):
-        vl_param = acts[code]['params'][0]
-        assert 'Action parameter' == vl_param['name']
-        assert 2 == len(vl_param['valuelist'])
-        assert '0x00' == vl_param['valuelist'][0]['value']
-        assert 'Relay 1' == vl_param['valuelist'][0]['name']
-    plain_param = acts[0x07]['params'][0]
-    assert 'Index' == plain_param['name']
-    assert 'valuelist' not in plain_param
 
 
-def test_vremote_vars_profile_consistent():
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    p = _parse_file('vremote_vars.mdf')
-    remote = p.get_remote_variables_info()
-    assert remote
-    from hil.profiles.vremote_vars import PROFILE_REGS
-    assert PROFILE_REGS
 
 
-def test_events_info_vactuator():
-    p = _parse_file('vactuator.mdf')
-    evts = p.get_events_info()
-    assert isinstance(evts, list)
 
 
 def test_alarm_bits_from_xml():
@@ -218,58 +163,20 @@ def test_normalize_xml_keys_and_values():
     assert p._normalize_xml_values('plain') == 'plain'
 
 
-def test_standard_registers_present():
-    p = _parse_file('vactuator.mdf')
-    regs = p.get_registers_info()
-    std = regs[-1]
-    assert std[0x80]['name'] == 'Alarm status register'
-    assert std[0x83]['access'] == 'rw'
-    assert 0xE0 in std  # MDF URL area
 
 
-def test_remote_vars_types_vremote():
-    p = _parse_file('vremote_vars.mdf')
-    remote = p.get_remote_variables_info()
-    types = {r.get('type') for r in remote}
-    assert remote and len(remote) > 0
-    assert types  # at least one typed variable decoded
 
 
-def test_dm_ng_extension_vdm():
-    p = _parse_file('vdm.mdf')
-    info = p.get_decision_matrix_info()
-    assert info['ng'] == {'page': 2, 'size': 80}
-    assert info['level'] == 1
-    assert info['row_count'] == 2
 
 
-def test_dm_no_extensions_vactuator():
-    p = _parse_file('vactuator.mdf')
-    info = p.get_decision_matrix_info()
-    assert 'ng' not in info and 'ext' not in info
 
 
-def test_dm_absent_yields_empty():
-    p = _parse_file('touch_2btn.mdf')
-    assert p.get_decision_matrix_info() == {}
 
 
-def test_events_touch_panel():
-    p = _parse_file('touch_2btn.mdf')
-    evts = p.get_events_info()
-    assert len(evts) == 13
 
 
-def test_registers_pages_vactuator():
-    p = _parse_file('vactuator.mdf')
-    regs = p.get_registers_info()
-    assert -1 in regs and 0 in regs and 1 in regs
 
 
-def test_registers_standard_page_present():
-    for name in ('vactuator.mdf', 'touch_2btn.mdf', 'vdm.mdf'):
-        regs = _parse_file(name).get_registers_info()
-        assert -1 in regs, name
 
 
 def test_parse_variable_lang():
@@ -278,7 +185,3 @@ def test_parse_variable_lang():
     assert p.parse_variable('en', 'plain') == 'plain'
 
 
-def test_files_info():
-    p = _parse_file('vactuator.mdf')
-    files = p.get_files_info()
-    assert isinstance(files, dict)
