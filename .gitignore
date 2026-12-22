@@ -1,6 +1,8 @@
 mdf/*
+expl/*
 __pycache__
 .venv
+.megamemory/
 *.bak
 *.h
 *.cpp
@@ -9,4 +11,4 @@ __pycache__
 *.csv
 *.txt
 !requirements.txt
-*test*
+!requirements-test.txt
