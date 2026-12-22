@@ -1,4 +1,4 @@
-﻿"""Live-Tk pins: DM-NG rule editor layout and condition editing.
+"""Live-Tk pins: DM-NG rule editor layout and condition editing.
 
 The NG editor follows the std/EXT editors: shared section captions,
 the shared two-column Action section (combo + MDF param widget) and
@@ -139,7 +139,7 @@ def test_ng_condition_rows_are_editable(tk_win):
     for index in range(3):
         row_buttons = [w for w in _widgets_of(rows[index]['frame'], 'CTkButton')
                        if w.master.grid_info().get('row', -1) == index + 1]
-        assert all('â€¦' == str(btn.cget('text')) for btn in row_buttons)
+        assert all('…' == str(btn.cget('text')) for btn in row_buttons)
     # The popup is created lazily on first right-click.
     assert getattr(inst, '_ng_menu', None) is None
 
@@ -365,7 +365,7 @@ def test_ng_basic_tooltip_describes_the_symbol(tk_win):
     """
     inst = _build(tk_win)
     combo = inst._ng_editor._rows[0]['basic']
-    tip = combo._ng_tooltip  # noqa: SLF001 â€” pin tooltip text
+    tip = combo._ng_tooltip  # noqa: SLF001 — pin tooltip text
     assert 'equal' in tip.text.lower()
     combo.set('>=')
     combo.cget('command')('>=')
@@ -505,7 +505,7 @@ def _with_real_dictionary(inst, build):
 def _action_buttons(widget):
     """CTkButtons in a subtree that are not dictionary pickers."""
     return [w for w in _widgets_of(widget, 'CTkButton')
-            if 'â€¦' != str(w.cget('text'))]
+            if '…' != str(w.cget('text'))]
 
 
 def test_ng_row_context_menu_replaces_button_strip(tk_win):
@@ -519,13 +519,13 @@ def test_ng_row_context_menu_replaces_button_strip(tk_win):
     assert 0 == len(_action_buttons(inst._ng_editor._rows[0]['frame']))
     # Right-clicking row 1 creates (or reuses) the shared popup and
     # retargets it at condition 1.
-    target = inst._ng_editor._rows[1]['par']._canvas  # noqa: SLF001 â€” bound leaf
+    target = inst._ng_editor._rows[1]['par']._canvas  # noqa: SLF001 — bound leaf
     target.event_generate('<Button-3>', x=5, y=5)
     tk_win.update()
     menu = inst._ng_menu
     assert ['Move up', 'Move down', 'Remove'] == [
         str(btn.cget('text')) for btn in menu.frame.winfo_children()]
-    menu.bt_remove._command()  # noqa: SLF001 â€” invoke() fires twice for CTk
+    menu.bt_remove._command()  # noqa: SLF001 — invoke() fires twice for CTk
     tk_win.update()
     assert ['CLASS', 'DATA0'] == [c['par'] for c in inst.ng_rules[0]['conditions']]
     # The removal rebuilt the editor, which closes the popup: no stale
@@ -789,7 +789,7 @@ def test_ng_add_priority_condition(tk_win):
     buttons = [w for w in _widgets_of(inst._editor_host, 'CTkButton')
                if 'Add condition' == str(w.cget('text'))]
     assert 1 == len(buttons)
-    buttons[0]._command()  # noqa: SLF001 â€” invoke() fires twice for CTk
+    buttons[0]._command()  # noqa: SLF001 — invoke() fires twice for CTk
     tk_win.update()
     # _ng_find_row_id maps the focused row to 'ng:1' (1-based), so the
     # appended condition lands on the first rule.
