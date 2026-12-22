@@ -12,12 +12,14 @@ and other device-specific data.
 # pylint: disable=too-many-lines
 
 
-# TODO remove debug print
-# import pprint
 from typing import Dict, Any, cast
 import re
 import json
 import xmltodict
+try:
+    from vscp.remote_vars import normalize_type
+except ImportError:  # standalone script context (tests): plain module import
+    from remote_vars import normalize_type
 
 
 class MdfParser:
@@ -56,16 +58,16 @@ class MdfParser:
                 self.mdf = xmltodict.parse(data)
                 # Handle both <vscp><module>...</module></vscp> and direct <module>...</module> roots # pylint: disable=line-too-long
                 if 'vscp' in self.mdf:
-                    self.mdf = self.mdf.get('vscp', {}).get('module', {})
+                    self.mdf = self.mdf.get('vscp', {}).get('module', {}) or {}
                 elif 'module' in self.mdf:
-                    self.mdf = self.mdf.get('module', {})
+                    self.mdf = self.mdf.get('module', {}) or {}
                 else:
                     self.mdf = {}
 
                 self.source = 'xml'
             elif -1 != pos_json:
                 self.mdf = json.loads(data)
-                self.mdf = self.mdf.get('module', {})
+                self.mdf = self.mdf.get('module', {}) or {}
                 self.source = 'json'
             else:
                 self.mdf = {}
@@ -592,7 +594,38 @@ class MdfParser:
             actions_list.append(action_rec)
 
         result['actions'] = actions_list
+
+        # Sibling elements of <dmatrix>; keys normalized, decimal/0x values.
+        raw_ng = self._ext_sibling('dm-ng')
+        if raw_ng is not None and 'page' in raw_ng and 'size' in raw_ng:
+            try:
+                result['ng'] = {
+                    'page': int(str(raw_ng.get('page')), 0),
+                    'size': int(str(raw_ng.get('size')), 0),
+                }
+            except (ValueError, TypeError):
+                pass
+        raw_ext = self._ext_sibling('dm-ext')
+        if raw_ext is not None:
+            try:
+                result['ext'] = {
+                    'page': int(str(raw_ext.get('page', '1')), 0),
+                    'offset': int(str(raw_ext.get('offset', '0')), 0),
+                }
+            except (ValueError, TypeError):
+                pass
         return result
+
+    def _ext_sibling(self, name: str) -> dict | None:
+        """Attribute dict of a <dmatrix> sibling element, or None.
+
+        Args:
+            name: Element name ('dm-ng' or 'dm-ext').
+        """
+        raw = self.mdf.get(name, None)
+        if isinstance(raw, dict) and 'xml' == self.source:
+            raw = cast(Dict[str, Any], self._normalize_xml_keys(raw))
+        return raw if isinstance(raw, dict) else None
 
 
     def get_events_info(self) -> list: # pylint: disable=too-many-locals, too-many-branches, too-many-statements
