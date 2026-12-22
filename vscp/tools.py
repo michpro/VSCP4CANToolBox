@@ -43,12 +43,58 @@ _this_nickname: int = THIS_NODE_NICKNAME
 _node_id_observers: list = []
 
 
-def set_async_work(async_work: bool) -> None:
-    """
-    Sets the asynchronous work state and controls the message feeder.
+async def _wait_for_ack(arm_predicate, match_fn, retries: int):
+    """Waits for an ACK frame with signaled wakeup (same budget as polling).
+
+    Drain-first: the queue is scanned before arming and after every wakeup,
+    so an ACK landing between drain and wait is never missed.
 
     Args:
-        async_work (bool): True if an asynchronous operation is active,
+        arm_predicate: Callable receiving a VSCP message dict; True wakes
+            the waiter (same class + nickname check the loops use).
+        match_fn: Callable receiving a matching message; True ends the
+            wait. False frames are consumed and ignored, waiting continues.
+        retries: Wait budget in PROBE_SLEEP units (same constant the
+            polled loop used).
+
+    Returns:
+        The first message accepted by match_fn, or None on timeout.
+    """
+    result = None
+    deadline = asyncio.get_running_loop().time() + retries * PROBE_SLEEP
+    _message_module.arm_ack_wait(arm_predicate)
+    try: # pylint: disable=too-many-nested-blocks
+        while True:
+            while _message.available() > 0:
+                vscp_result = _message.pop_front()
+                if vscp_result is not None and True is arm_predicate(vscp_result):
+                    if True is match_fn(vscp_result):
+                        result = vscp_result
+                        break
+            if result is not None:
+                break
+            remaining = deadline - asyncio.get_running_loop().time()
+            if 0 >= remaining:
+                break
+            event = _message_module.ack_event()
+            if event is None:
+                await asyncio.sleep(min(PROBE_SLEEP, remaining))
+            else:
+                try:
+                    await asyncio.wait_for(event.wait(), timeout=remaining)
+                except asyncio.TimeoutError:
+                    pass
+                event.clear()
+    finally:
+        _message_module.arm_ack_wait(None)
+    return result
+
+
+def set_async_work(async_work: bool) -> None:
+    """Toggles the async-work flag and the message feeder.
+
+    Args:
+        async_work: True if an asynchronous operation is active,
                            False otherwise.
     """
     global _async_work # pylint: disable=global-statement
@@ -527,16 +573,86 @@ async def set_nickname(old_nickname: int, new_nickname: int) -> bool:
     return result
 
 
-async def _collect_extended_page_responses(nickname: int, page: int, expected_count: int, update_progress_callback=None) -> dict: # pylint: disable=line-too-long
+async def get_matrix_info(nickname: int) -> dict | None:
+    """
+    Queries GET_MATRIX_INFO (Type 33) and waits for the response (Type 34).
+
+    Mirrors `probe_node`: sends one request and collects the addressed
+    GET_MATRIX_INFO_RESPONSE. The firmware always answers (rows == 0
+    when the standard DM is disabled), so a missing response means the
+    node is offline — not "no DM".
+
+    Args:
+        nickname: The nickname of the target node.
+
+    Returns:
+        dict | None: {'rows': int, 'offset': int, 'page': int}
+        or None on timeout.
+    """
+    global _async_work # pylint: disable=global-statement
+    has_parent = _async_work
+    progress = 0.0
+    step = 0.5 / PROBE_RETRIES_SHORT
+    if _async_work is False:
+        _async_work = True
+        _message.enable_feeder()
+        update_progress(0.0)
+    result = None
+    vscp_msg = {
+        'class':        {'id': None,    'name': 'CLASS1.PROTOCOL'},
+        'type':         {'id': None,    'name': 'GET_MATRIX_INFO'},
+        'priority':     {'id': None,    'name': 'Lower'},
+        'nickName':     _this_nickname,
+        'isHardCoded':  False,
+        'data':         [nickname]
+        }
+    _message.send(vscp_msg)
+    if not has_parent:
+        progress = 0.5
+        update_progress(progress)
+    for _ in range(PROBE_RETRIES_SHORT):
+        check = False
+        await asyncio.sleep(PROBE_SLEEP)
+        while _message.available() > 0:
+            vscp_result = _message.pop_front()
+            if vscp_result is not None:
+                check = (   (vscp_result['class']['name'] == vscp_msg['class']['name'])
+                        and (vscp_result['type']['name'] == 'GET_MATRIX_INFO_RESPONSE')
+                        and (vscp_result['nickName'] == nickname)
+                        )
+                if check is True:
+                    try:
+                        data = list(vscp_result['data'])
+                        rows = int(data[0]) if 0 < len(data) else 0
+                        offset = int(data[1]) if 1 < len(data) else 0
+                        page = ((int(data[2]) << 8) | int(data[3])) if 3 < len(data) else 0
+                        result = {'rows': rows, 'offset': offset, 'page': page}
+                    except (ValueError, TypeError, IndexError):
+                        result = None
+                    _message.flush()
+                    break
+        if not has_parent:
+            progress = progress + step
+            update_progress(progress)
+        if check is True:
+            break
+    if not has_parent:
+        _async_work = False
+        _message.disable_feeder(True)
+        update_progress(1.0)
+    return result
+
+
+async def _collect_extended_page_responses(nickname: int, page: int, expected_count: int, update_progress_callback: Callable[[float], None] | None = None) -> dict: # pylint: disable=line-too-long
     # pylint: disable=line-too-long
     """
     Collects EXTENDED_PAGE_RESPONSE messages from the device.
 
     Args:
-        nickname (int): Target node nickname.
-        page (int): Expected register page.
-        expected_count (int): Number of expected response packets.
-        update_progress_callback (callable, optional): Function called to update progress (accepts float).
+        nickname: Target node nickname.
+        page: Expected register page.
+        expected_count: Number of expected response packets.
+        update_progress_callback: Function called to update progress (accepts float).
 
     Returns:
         dict: Dictionary with indexes as keys and data as values.
@@ -787,34 +903,30 @@ async def _firmware_enter_bootloader_mode(nickname: int, bootloader_type: int) -
                 vscp_msg['data'] = [nickname,          bootloader_type,    credentials[0], credentials[3], # pylint: disable=line-too-long
                                     credentials[5],    credentials[7],     reg_0x92,       reg_0x93]
                 _message.send(vscp_msg)
-            stop = False
-            for _ in range(PROBE_RETRIES_LONG):
-                await asyncio.sleep(PROBE_SLEEP)
-                while _message.available() > 0:
-                    vscp_result = _message.pop_front()
-                    if vscp_result is not None:
-                        check = (   (vscp_result['class']['name'] == vscp_msg['class']['name'])
-                                and (vscp_result['nickName'] == nickname)
-                                )
-                        if check is True:
-                            if vscp_result is not None:
-                                match vscp_result['type']['name']:
-                                    case 'ACK_BOOT_LOADER':
-                                        try:
-                                            flash_block_size = int.from_bytes(bytes(vscp_result['data'][:4]), 'big') # pylint: disable=line-too-long
-                                            number_of_blocks = int.from_bytes(bytes(vscp_result['data'][-4:]), 'big') # pylint: disable=line-too-long
-                                            result = (flash_block_size, number_of_blocks)
-                                        except ValueError:
-                                            pass
-                                        stop = True
-                                    case 'NACK_BOOT_LOADER':
-                                        stop = True
-                                    case _:
-                                        pass
-                                break
-                if stop is True:
-                    _message.flush()
-                    break
+
+            def _arm_predicate(vscp_result) -> bool:
+                return (   (vscp_result['class']['name'] == vscp_msg['class']['name'])
+                       and (vscp_result['nickName'] == nickname))
+
+            def _match_fn(vscp_result) -> bool:
+                done = False
+                match vscp_result['type']['name']:
+                    case 'ACK_BOOT_LOADER' | 'NACK_BOOT_LOADER':
+                        done = True
+                    case _:
+                        pass
+                return done
+
+            reply = await _wait_for_ack(_arm_predicate, _match_fn, PROBE_RETRIES_LONG)
+            if reply is not None:
+                if 'ACK_BOOT_LOADER' == reply['type']['name']:
+                    try:
+                        flash_block_size = int.from_bytes(bytes(reply['data'][:4]), 'big') # pylint: disable=line-too-long
+                        number_of_blocks = int.from_bytes(bytes(reply['data'][-4:]), 'big') # pylint: disable=line-too-long
+                        result = (flash_block_size, number_of_blocks)
+                    except ValueError:
+                        pass
+                _message.flush()
     except (ValueError, TypeError):
         pass
     return result
@@ -841,43 +953,35 @@ async def _firmware_send_start_data_block(nickname: int, block_id: int) -> bool:
         'data':         list(block_id.to_bytes(4, 'big'))
         }
     _message.send(vscp_msg)
-    stop = False
-    for _ in range(PROBE_RETRIES_LONG):
-        await asyncio.sleep(PROBE_SLEEP)
-        while _message.available() > 0:
-            vscp_result = _message.pop_front()
-            if vscp_result is not None:
-                check = (   (vscp_result['class']['name'] == vscp_msg['class']['name'])
-                        and (vscp_result['nickName'] == nickname)
-                        )
-                if check is True:
-                    match vscp_result['type']['name']:
-                        case 'START_BLOCK_ACK':
-                            result = True
-                            stop = True
-                        case 'START_BLOCK_NACK':
-                            stop = True
-                        case _:
-                            pass
-                    if stop is True:
-                        break
-        if stop is True:
-            _message.flush()
-            break
+
+    def _arm_predicate(vscp_result) -> bool:
+        return (   (vscp_result['class']['name'] == vscp_msg['class']['name'])
+               and (vscp_result['nickName'] == nickname))
+
+    def _match_fn(vscp_result) -> bool:
+        done = False
+        match vscp_result['type']['name']:
+            case 'START_BLOCK_ACK' | 'START_BLOCK_NACK':
+                done = True
+            case _:
+                pass
+        return done
+
+    reply = await _wait_for_ack(_arm_predicate, _match_fn, PROBE_RETRIES_LONG)
+    if reply is not None:
+        if 'START_BLOCK_ACK' == reply['type']['name']:
+            result = True
+        _message.flush()
     return result
 
 
 async def _firmware_send_data_chunk(nickname: int, chunk_gap: int, chunk: list) -> bool:
-    """
-    Sends a small chunk of firmware data (max 8 bytes).
+    """Sends one chunk; True on ACK or silence (block CRC verifies).
 
     Args:
-        nickname (int): The target node.
-        chunk_gap (int): Delay before sending.
-        chunk (list): Byte data to send.
-
-    Returns:
-        bool: True if acknowledged, False otherwise.
+        nickname: The target node.
+        chunk_gap: Delay before sending.
+        chunk: Byte data to send.
     """
     result = False
     vscp_msg = {
@@ -889,55 +993,63 @@ async def _firmware_send_data_chunk(nickname: int, chunk_gap: int, chunk: list) 
         }
     await asyncio.sleep(chunk_gap)
     vscp_msg['data'] = chunk
+
+    def _arm_predicate(vscp_result) -> bool:
+        return (   (vscp_result['class']['name'] == 'CLASS1.PROTOCOL')
+               and (vscp_result['nickName'] == nickname))
+
+    def _match_fn(vscp_result) -> bool:
+        done = False
+        match vscp_result['type']['name']:
+            case 'BLOCK_CHUNK_ACK' | 'BLOCK_CHUNK_NACK':
+                done = True
+            case _:
+                pass
+        return done
+
     retry = 0
     while retry < FIRMWARE_CHUNK_WRITE_RETRIES:
         norepeat = False
         retry += 1
         _message.send(vscp_msg)
-        for idx in range(PROBE_RETRIES_SHORT):
-            norepeat = (idx + 1) >= PROBE_RETRIES_SHORT
-            stop = False
-            while _message.available() > 0:
-                vscp_result = _message.pop_front()
-                if vscp_result is not None:
-                    check = (   (vscp_result['class']['name'] == 'CLASS1.PROTOCOL')
-                            and (vscp_result['nickName'] == nickname)
-                            )
-                    if check is True:
-                        match vscp_result['type']['name']:
-                            case 'BLOCK_CHUNK_ACK':
-                                norepeat = True
-                                stop = True
-                            case 'BLOCK_CHUNK_NACK':
-                                stop = True
-                            case _:
-                                pass
-                if stop is True:
-                    break
-            if stop is True:
-                break
-            await asyncio.sleep(PROBE_SLEEP)
+        reply = await _wait_for_ack(_arm_predicate, _match_fn, PROBE_RETRIES_SHORT)
+        if reply is None:
+            # No ACK/NACK at all counts as sent; the block CRC verifies it.
+            norepeat = True
+        elif 'BLOCK_CHUNK_ACK' == reply['type']['name']:
+            norepeat = True
         if norepeat is True:
             result = True
             retry = FIRMWARE_CHUNK_WRITE_RETRIES
     return result
 
 
-async def _firmware_send_data_block(nickname: int, chunk_gap: int, block: list, progress: float, progress_chunk: float) -> bool: # pylint: disable=line-too-long, too-many-locals
-    """
-    Sends a full firmware block by splitting it into smaller chunks.
+async def _firmware_send_data_block(nickname: int, chunk_gap: int, block: list, progress: float, progress_chunk: float, # pylint: disable=line-too-long, too-many-locals
+                              report_step: float | None = None, next_report_at: list | None = None) -> bool:
+    """Sends a firmware block split into chunks, throttling GUI updates.
+
+    Per-chunk Tk set() stalls the upload when the window loses focus
+    (Windows coalesces the message pump); the bar moves at most ~100
+    times per upload instead of once per chunk.
 
     Args:
-        nickname (int): The target node.
-        chunk_gap (int): Delay between chunks.
-        block (list): The complete block data.
-        progress (float): Current base progress.
-        progress_chunk (float): Progress increment per chunk.
+        nickname: The target node.
+        chunk_gap: Delay between chunks.
+        block: The complete block data.
+        progress: Current base progress.
+        progress_chunk: Progress increment per chunk.
+        report_step: Minimum progress delta between GUI
+            updates. Defaults to progress_chunk (one update per block).
+        next_report_at: Shared one-element threshold list
+            carried across blocks of one upload; None reports once
+            per block without shared state.
 
     Returns:
-        bool: True if the entire block was successfully sent and verified, False otherwise.
+        bool: True if the entire block was successfully sent and verified.
     """
     result = False
+    if report_step is None:
+        report_step = progress_chunk
     block_crc = Calculator(Crc16.IBM_3740.value, True).checksum(bytes(block))
     chunks = int(len(block) / MAX_CAN_DLC)
     step = progress_chunk / chunks
@@ -947,35 +1059,34 @@ async def _firmware_send_data_block(nickname: int, chunk_gap: int, block: list, 
         if result is False:
             break
         block_progress = block_progress + step
-        update_progress(block_progress)
+        if next_report_at is not None and block_progress >= next_report_at[0]:
+            update_progress(block_progress)
+            next_report_at[0] += report_step
     if result is True:
-        stop = False
+        def _arm_predicate(vscp_result) -> bool:
+            return (   (vscp_result['class']['name'] == 'CLASS1.PROTOCOL')
+                   and (vscp_result['nickName'] == nickname))
+
+        def _match_fn(vscp_result) -> bool:
+            done = False
+            match vscp_result['type']['name']:
+                case 'BLOCK_DATA_ACK' | 'BLOCK_DATA_NACK':
+                    done = True
+                case _:
+                    pass
+            return done
+
         result = False
-        for _ in range(PROBE_RETRIES_LONG):
-            await asyncio.sleep(PROBE_SLEEP)
-            while _message.available() > 0:
-                vscp_result = _message.pop_front()
-                if vscp_result is not None:
-                    check = (   (vscp_result['class']['name'] == 'CLASS1.PROTOCOL')
-                            and (vscp_result['nickName'] == nickname)
-                            )
-                    if check is True:
-                        match vscp_result['type']['name']:
-                            case 'BLOCK_DATA_ACK':
-                                try:
-                                    received_crc = int.from_bytes(bytes(vscp_result['data'][:2]), 'big') # pylint: disable=line-too-long
-                                except ValueError:
-                                    received_crc = None
-                                if isinstance(received_crc, int) and received_crc == block_crc:
-                                    result = True
-                                stop = True
-                            case 'BLOCK_DATA_NACK':
-                                stop = True
-                            case _:
-                                pass
-            if stop is True:
-                _message.flush()
-                break
+        reply = await _wait_for_ack(_arm_predicate, _match_fn, PROBE_RETRIES_LONG)
+        if reply is not None:
+            if 'BLOCK_DATA_ACK' == reply['type']['name']:
+                try:
+                    received_crc = int.from_bytes(bytes(reply['data'][:2]), 'big') # pylint: disable=line-too-long
+                except ValueError:
+                    received_crc = None
+                if isinstance(received_crc, int) and received_crc == block_crc:
+                    result = True
+            _message.flush()
     return result
 
 
@@ -1000,47 +1111,41 @@ async def _firmware_send_program_data_block(nickname: int, block_id: int) -> boo
         'data':         list(block_id.to_bytes(4, 'big'))
         }
     _message.send(vscp_msg)
-    stop = False
-    for _ in range(FIRMWARE_WRITE_ACK_CHECK_RETRIES):
-        await asyncio.sleep(PROBE_SLEEP)
-        while _message.available() > 0:
-            vscp_result = _message.pop_front()
-            if vscp_result is not None:
-                check = (   (vscp_result['class']['name'] == vscp_msg['class']['name'])
-                        and (vscp_result['nickName'] == nickname)
-                        )
-                if check is True:
-                    match vscp_result['type']['name']:
-                        case 'PROGRAM_BLOCK_DATA_ACK':
-                            try:
-                                if int.from_bytes(bytes(vscp_result['data'][:4]), 'big') == block_id: # pylint: disable=line-too-long
-                                    result = True
-                                    stop = True
-                            except ValueError:
-                                pass
-                        case 'PROGRAM_BLOCK_DATA_NACK':
-                            if int.from_bytes(bytes(vscp_result['data'][1:5]), 'big') == block_id:
-                                stop = True
-                        case _:
-                            pass
-            if stop is True:
-                break
-        if stop is True:
-            _message.flush()
-            break
+
+    def _arm_predicate(vscp_result) -> bool:
+        return (   (vscp_result['class']['name'] == vscp_msg['class']['name'])
+               and (vscp_result['nickName'] == nickname))
+
+    def _match_fn(vscp_result) -> bool:
+        done = False
+        match vscp_result['type']['name']:
+            case 'PROGRAM_BLOCK_DATA_ACK' | 'PROGRAM_BLOCK_DATA_NACK':
+                done = True
+            case _:
+                pass
+        return done
+
+    reply = await _wait_for_ack(_arm_predicate, _match_fn, FIRMWARE_WRITE_ACK_CHECK_RETRIES)
+    if reply is not None:
+        if 'PROGRAM_BLOCK_DATA_ACK' == reply['type']['name']:
+            try:
+                if int.from_bytes(bytes(reply['data'][:4]), 'big') == block_id: # pylint: disable=line-too-long
+                    result = True
+            except ValueError:
+                pass
+        elif 'PROGRAM_BLOCK_DATA_NACK' == reply['type']['name']:
+            # Any NACK ends the wait; block_id only decides success.
+            pass
+        _message.flush()
     return result
 
 
 async def _firmware_activate_new_image(nickname: int, firmware_crc: int) -> bool:
-    """
-    Commands the node to activate the newly uploaded firmware image.
+    """Activates the uploaded image; True on ACK (or reboot with same ID).
 
     Args:
-        nickname (int): The target node.
-        firmware_crc (int): The checksum of the entire firmware image.
-
-    Returns:
-        bool: True if activation was acknowledged, False otherwise.
+        nickname: The target node.
+        firmware_crc: Checksum of the uploaded image.
     """
     result = False
     vscp_msg = {
@@ -1052,52 +1157,40 @@ async def _firmware_activate_new_image(nickname: int, firmware_crc: int) -> bool
         'data':         list(firmware_crc.to_bytes(2, 'big'))
         }
     _message.send(vscp_msg)
-    stop = False
-    for _ in range(FIRMWARE_WRITE_ACK_CHECK_RETRIES):
-        await asyncio.sleep(PROBE_SLEEP)
-        while _message.available() > 0:
-            vscp_result = _message.pop_front()
-            if vscp_result is not None:
-                check = (   (vscp_result['class']['name'] == vscp_msg['class']['name'])
-                        and (vscp_result['nickName'] == nickname)
-                        )
-                if check is True:
-                    match vscp_result['type']['name']:
-                        case 'ACTIVATE_NEW_IMAGE_ACK':
-                            result = True
-                            stop = True
-                        case 'ACTIVATE_NEW_IMAGE_NACK':
-                            stop = True
-                        case 'NEW_NODE_ONLINE':
-                            try:
-                                if vscp_result['data'][0] == nickname:
-                                    result = True
-                            except TypeError:
-                                pass
-                            stop = True
-                        case _:
-                            pass
-            if stop is True:
-                break
-        if stop is True:
-            _message.flush()
-            break
+
+    def _arm_predicate(vscp_result) -> bool:
+        return (   (vscp_result['class']['name'] == vscp_msg['class']['name'])
+               and (vscp_result['nickName'] == nickname))
+
+    def _match_fn(vscp_result) -> bool:
+        done = False
+        match vscp_result['type']['name']:
+            case 'ACTIVATE_NEW_IMAGE_ACK' | 'ACTIVATE_NEW_IMAGE_NACK' | 'NEW_NODE_ONLINE':
+                done = True
+            case _:
+                pass
+        return done
+
+    reply = await _wait_for_ack(_arm_predicate, _match_fn, FIRMWARE_WRITE_ACK_CHECK_RETRIES)
+    if reply is not None:
+        if 'ACTIVATE_NEW_IMAGE_ACK' == reply['type']['name']:
+            result = True
+        elif 'NEW_NODE_ONLINE' == reply['type']['name']:
+            try:
+                if reply['data'][0] == nickname:
+                    result = True
+            except TypeError:
+                pass
+        _message.flush()
     return result
 
 
 async def firmware_upload(nickname: int, firmware: list) -> bool: # pylint: disable=too-many-locals
-    """
-    Performs a complete firmware upload to a target node.
-
-    Handles entering bootloader mode, sending blocks, verification, programming,
-    and activation of the new image. Updates progress observers.
+    """Uploads firmware: enter bootloader, send blocks, verify, activate.
 
     Args:
-        nickname (int): The target node ID.
-        firmware (list): The firmware binary data as a list of bytes.
-
-    Returns:
-        bool: True if the upload process completed successfully, False otherwise.
+        nickname: The target node ID.
+        firmware: The firmware binary as a list of bytes.
     """
     global _async_work # pylint: disable=global-statement
     result = False
