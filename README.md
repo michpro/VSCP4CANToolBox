@@ -79,9 +79,26 @@ The tool offers a range of functions essential for deploying VSCP-based automati
 
 * **Decision Matrix:** Viewer and editor for the node's internal Decision Matrix (DM), covering the standard Level I rows, the EXTENSION rows and the NEXT GENERATION rule set. Rows are edited in place (match by class/type, action and parameter) with a detail panel per row.
 
+  <details>
+  <summary>📷 View Decision Matrix (click to expand)</summary>
+  <img src="./docs/images/dm_tab.png" alt="Decision Matrix" width="100%"><br>
+  <img src="./docs/images/dm_ext.png" alt="Decision Matrix - extension rows" width="100%"><br>
+  <img src="./docs/images/dm_ng.png" alt="Decision Matrix - NG rules" width="100%">
+  </details>
+
 * **Remote Variables:** Interface for reading and writing standard VSCP remote variables (strings, integers, floats, booleans, date/time and blocks) stored directly in the device's memory, with inline editing and valuelist/bit widgets driven by the MDF.
 
+  <details>
+  <summary>📷 View Remote Variables (click to expand)</summary>
+  <img src="./docs/images/remote_vars_tab.png" alt="Remote Variables" width="100%">
+  </details>
+
 * **Unit-aware measurements:** Measurement events are decoded with their VSCP unit and can be re-displayed in any convertible unit of the same type (a read-only selector in the Event Info panel; the table is generated from the official vscp-classes definitions).
+
+  <details>
+  <summary>📷 View Unit Selector (click to expand)</summary>
+  <img src="./docs/images/unit_selector.png" alt="Unit selector" width="100%">
+  </details>
 
 * 🚧 **Files (Coming Soon):** As described in the VSCP documentation: 'This block contains information about files that are related to the module. Pictures, videos, firmware, drivers and manuals are currently defined file types. Setup is reserved for future use.'
 
