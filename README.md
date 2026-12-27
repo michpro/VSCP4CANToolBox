@@ -48,7 +48,7 @@ The tool offers a range of functions essential for deploying VSCP-based automati
   </details>
 
 * **VSCP/CAN Sniffer:** Real-time frame viewing with VSCP class and event type decoding.
-  * **Filtering:** Advanced filtering options allow you to display only relevant messages. You can filter by Node ID, VSCP Class, Event Type, or Priority. This facilitates debugging in high-traffic networks.
+  * **Filtering:** Advanced filtering options allow you to display only relevant messages. You can filter by Node ID, VSCP Class, Event Type, or Priority, and mark any rule as **Exclude (NOT)** to hide matching events (e.g. show everything except node heartbeats). This facilitates debugging in high-traffic networks.
 
   <details>
   <summary>📷 View Preview (click to expand)</summary>
