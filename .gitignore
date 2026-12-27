@@ -1,3 +1,5 @@
+# Internal working notes — DO NOT publish to remote git (plans, tracking).
+docs/internal/
 mdf/*
 expl/*
 __pycache__
