@@ -2,9 +2,10 @@
 VSCP Message Filtering Module.
 
 This module provides a UI window for configuring and applying filters to the
-VSCP message list (treeview). It allows complex filtering where multiple rules
-can be defined. Each rule defines a set of conditions (NodeID, Priority, Class, Type)
-combined with AND logic. Different rules are combined with OR logic.
+VSCP message list (treeview). Each rule defines a set of conditions (NodeID,
+Priority, Class, Type) combined with AND logic. Include rules are combined
+with OR logic; rules marked Exclude (NOT) hide matching messages instead of
+showing them, so an exclude-only list shows everything except the matches.
 
 @file message_filters.py
 @copyright SPDX-FileCopyrightText: Copyright 2026 by Michal Protasowicki
@@ -19,7 +20,7 @@ import customtkinter as ctk
 import vscp
 from .common import set_app_icon
 from .tooltip import ToolTip
-from gui.filter_match import match_any
+from gui.filter_match import match_any, rule_to_json, rule_from_json
 
 
 class MessageFilters(ctk.CTkToplevel): # pylint: disable=too-many-instance-attributes
@@ -27,8 +28,9 @@ class MessageFilters(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
     Control window for configuring VSCP message filters.
 
     This class creates a floating window that allows building a list of filtering rules.
-    Logic: Message is accepted if it matches Rule 1 OR Rule 2 OR ...
-    Rule Logic: NodeID match AND Priority match AND Class match AND Type match.
+    Logic: a message is accepted when it matches Rule 1 OR Rule 2 OR ... (include rules)
+    and does NOT match any exclude rule. An exclude-only list allows everything except
+    the matches; with no rules at all everything is allowed.
     """
 
     def __init__(self, parent, treeview_widget): # pylint: disable=too-many-statements
@@ -70,7 +72,8 @@ class MessageFilters(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
         #   'nodes': set of "0xXX" strings or None (for All),
         #   'priorities': set of priority name strings,
         #   'class': class name string or None (for All),
-        #   'types': set of type name strings (empty set means All for that class)
+        #   'types': set of type name strings (empty set means All for that class),
+        #   'exclude': True to hide matching events (NOT), False to include
         # }
         self.active_rules = []
 
@@ -137,9 +140,19 @@ class MessageFilters(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
         self.btn_types_inv = ctk.CTkButton(self.frame_type_actions, text="Invert", height=24, command=self._invert_types)
         self.btn_types_inv.pack(side="left", expand=True, padx=(2, 0))
 
-        # 6. Add Button
+        # 6. Exclude (NOT) Option
+        self.var_exclude = ctk.IntVar(value=0)
+        self.chk_exclude = ctk.CTkCheckBox(self.frame_builder, text="Exclude (NOT)",
+                                           variable=self.var_exclude, border_width=2)
+        self.chk_exclude.grid(row=6, column=1, padx=(0, 10), pady=(0, 5), sticky="w")
+        ToolTip(self.chk_exclude,
+                "Checked: add the rule as EXCLUDE (NOT). Matching events are hidden.\n"
+                "Exclusions subtract from include rules; with no include rules,\n"
+                "everything except the matching events is shown.")
+
+        # 7. Add Button
         self.btn_add_rule = ctk.CTkButton(self.frame_builder, text="Add Rule to List", command=self._add_rule, fg_color="green")
-        self.btn_add_rule.grid(row=6, column=0, columnspan=2, padx=10, pady=10, sticky="ew")
+        self.btn_add_rule.grid(row=7, column=0, columnspan=2, padx=10, pady=(0, 10), sticky="ew")
 
         # --- Section: Active Rules List (Right Panel) ---
         self.frame_list = ctk.CTkFrame(self)
@@ -147,7 +160,7 @@ class MessageFilters(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
         self.frame_list.grid_rowconfigure(1, weight=1)
         self.frame_list.grid_columnconfigure(0, weight=1)
 
-        ctk.CTkLabel(self.frame_list, text="Active Filter Rules (OR logic)", font=ctk.CTkFont(size=14, weight="bold")).grid(row=0, column=0, pady=(5, 5))
+        ctk.CTkLabel(self.frame_list, text="Active Filter Rules (Include OR, Exclude NOT)", font=ctk.CTkFont(size=14, weight="bold")).grid(row=0, column=0, pady=(5, 5))
 
         self.txt_rules = ctk.CTkTextbox(self.frame_list, state="disabled", border_width=1)
         self.txt_rules.grid(row=1, column=0, sticky="nsew", pady=(0, 5), padx=10)
@@ -279,7 +292,7 @@ class MessageFilters(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
 
 
     def _add_rule(self):
-        """Build rule from UI and add to list."""
+        """Build rule (include or exclude) from UI and add to list."""
         # 1. Node IDs
         nodes = self._parse_node_ids(self.entry_node_id.get())
 
@@ -299,15 +312,20 @@ class MessageFilters(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
         if cls_name:
             selected_types = {name for name, var in self.type_checkboxes.items() if var.get() == 1}
 
+        # 5. Exclude (NOT) flag
+        exclude = bool(self.var_exclude.get())
+
         # Create Rule Object
         rule = {
             'nodes': nodes,
             'priorities': selected_priorities,
             'class': cls_name,
-            'types': selected_types
+            'types': selected_types,
+            'exclude': exclude
         }
 
         self.active_rules.append(rule)
+        self.var_exclude.set(0)
         self._update_rules_display()
 
 
@@ -338,10 +356,15 @@ class MessageFilters(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
         self.txt_rules.delete("1.0", "end")
 
         if not self.active_rules:
-            self.txt_rules.insert("end", "No active rules. (All messages allowed)\nAdd a rule above to start filtering.") # pylint: disable=line-too-long
+            self.txt_rules.insert(
+                "end",
+                "No active rules. (All messages allowed)\n"
+                "Add a rule above to start filtering. Use Exclude (NOT) to hide\n"
+                "matching events (with no include rules, all others stay visible).\n")
         else:
             for i, rule in enumerate(self.active_rules):
-                self.txt_rules.insert("end", f"RULE #{i+1}:\n")
+                marker = " [EXCLUDE]" if rule.get('exclude') else ""
+                self.txt_rules.insert("end", f"RULE #{i+1}{marker}:\n")
 
                 # Nodes
                 nodes_str = ", ".join(sorted(list(rule['nodes']))) if rule['nodes'] else "ALL"
@@ -381,14 +404,7 @@ class MessageFilters(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
             return
 
         # Convert sets to lists for JSON serialization
-        serializable_rules = []
-        for rule in self.active_rules:
-            serializable_rules.append({
-                'nodes': list(rule['nodes']) if rule['nodes'] else None,
-                'priorities': list(rule['priorities']),
-                'class': rule['class'],
-                'types': list(rule['types'])
-            })
+        serializable_rules = [rule_to_json(rule) for rule in self.active_rules]
 
         try:
             with open(filename, 'w', encoding='utf-8') as f:
@@ -414,18 +430,7 @@ class MessageFilters(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
                 print("Invalid rule file format")
                 return
 
-            loaded_rules = []
-            for item in data:
-                # Convert lists back to sets
-                rule = {
-                    'nodes': set(item['nodes']) if item.get('nodes') else None,
-                    'priorities': set(item.get('priorities', [])),
-                    'class': item.get('class'),
-                    'types': set(item.get('types', []))
-                }
-                loaded_rules.append(rule)
-
-            self.active_rules = loaded_rules
+            self.active_rules = [rule_from_json(item) for item in data]
             self._update_rules_display()
 
         except Exception as e: # pylint: disable=broad-except
@@ -433,7 +438,7 @@ class MessageFilters(ctk.CTkToplevel): # pylint: disable=too-many-instance-attri
 
 
     def apply_filter(self):
-        """Compiles active rules into a filter over the treeview rows."""
+        """Compiles active include/exclude rules into a filter over the treeview rows."""
         # Capture current rules in local scope
         rules = list(self.active_rules)
 
