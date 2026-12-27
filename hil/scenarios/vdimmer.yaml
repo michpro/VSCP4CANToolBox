@@ -1,0 +1,9 @@
+# vdimmer — virtual dimmer for feedback-mismatch testing.
+# Answers CONTROL TURNON/TURNOFF with INFORMATION LEVEL_CHANGED,
+# like a real dimmer actuator. Lets the panel test feedback mismatch
+# without physical hardware.
+name: virtual dimmer up
+when:
+  - probe: {nickname: 32}
+then:
+  - register_eq: {register: DIMMER_LEVEL, values: [100]}

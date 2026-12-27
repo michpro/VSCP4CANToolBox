@@ -1,0 +1,7 @@
+# HIL virtual node config for Remote Variables testing (node 0xDD, PCAN).
+#
+# Covers every Remote Variables type from vscp/remote_vars.py with
+# deterministic defaults. Big-endian (MSB first), page 0.
+nickname: 0xDD
+channel: PCAN_USBBUS2
+devices: []

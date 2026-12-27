@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<vscp>
+  <module>
+    <name>HIL Virtual Actuator (relay/dimmer/shutter)</name>
+    <model>VACT-TEST-0x20</model>
+    <version>1.0.0</version>
+    <changed>2026-11-25</changed>
+    <description lang="en">TEST ONLY virtual actuator: 3 channels (relay, dimmer, shutter) answering panel CONTROL frames with INFORMATION feedback, SYNC-aware. PCAN 100 kbit/s.</description>
+    <buffersize>8</buffersize>
+    <manufacturer>
+      <name>MPro Electronics (HIL test)</name>
+    </manufacturer>
+    <boot>
+      <algorithm>255</algorithm>
+      <blocksize>0</blocksize>
+      <blockcount>0</blockcount>
+    </boot>
+    <registers>
+      <reg page="0" offset="0" default="1"><name lang="en">Actuator Zone</name><description lang="en">Zone reported in INFORMATION feedback payloads.</description><access>rw</access></reg>
+      <reg page="0" offset="1" default="2"><name lang="en">Actuator SubZone</name><description lang="en">Sub-zone reported in INFORMATION feedback payloads.</description><access>rw</access></reg>
+      <reg page="1" offset="0" default="1"><name lang="en">Ch0 Type</name><description lang="en">Channel 0 device type: 0 empty, 1 relay, 2 dimmer, 3 shutter.</description><access>rw</access></reg>
+      <reg page="1" offset="1" default="1"><name lang="en">Ch0 Zone</name><description lang="en">Channel 0 zone override (0xFF = use page-0 zone).</description><access>rw</access></reg>
+      <reg page="1" offset="2" default="2"><name lang="en">Ch0 SubZone</name><description lang="en">Channel 0 sub-zone override (0xFF = use page-0 sub-zone).</description><access>rw</access></reg>
+      <reg page="1" offset="3" default="0"><name lang="en">Ch0 Index</name><description lang="en">Channel 0 index byte in INFORMATION payloads.</description><access>rw</access></reg>
+      <reg page="1" offset="4" default="2"><name lang="en">Ch1 Type</name><description lang="en">Channel 1 device type: 0 empty, 1 relay, 2 dimmer, 3 shutter.</description><access>rw</access></reg>
+      <reg page="1" offset="5" default="1"><name lang="en">Ch1 Zone</name><description lang="en">Channel 1 zone override (0xFF = use page-0 zone).</description><access>rw</access></reg>
+      <reg page="1" offset="6" default="2"><name lang="en">Ch1 SubZone</name><description lang="en">Channel 1 sub-zone override (0xFF = use page-0 sub-zone).</description><access>rw</access></reg>
+      <reg page="1" offset="7" default="1"><name lang="en">Ch1 Index</name><description lang="en">Channel 1 index byte in INFORMATION payloads.</description><access>rw</access></reg>
+      <reg page="1" offset="8" default="1"><name lang="en">Ch2 Type</name><description lang="en">Channel 2 device type: 0 empty, 1 relay, 2 dimmer, 3 shutter.</description><access>rw</access></reg>
+      <reg page="1" offset="9" default="1"><name lang="en">Ch2 Zone</name><description lang="en">Channel 2 zone override (0xFF = use page-0 zone).</description><access>rw</access></reg>
+      <reg page="1" offset="10" default="2"><name lang="en">Ch2 SubZone</name><description lang="en">Channel 2 sub-zone override (0xFF = use page-0 sub-zone).</description><access>rw</access></reg>
+      <reg page="1" offset="11" default="2"><name lang="en">Ch2 Index</name><description lang="en">Channel 2 index byte in INFORMATION payloads.</description><access>rw</access></reg>
+    </registers>
+  </module>
+</vscp>

@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+*.csv
+*.log
+
+# Runtime register state written by the launchers (--store). The examples are
+# the YAML compositions in panels/; a saved JSON is per-user state.
+panels/*.json

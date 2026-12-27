@@ -1,0 +1,40 @@
+# Demo node: relay + shutter + inputs + LED mirror.
+# The digital_input shows the bus-link pattern: it follows the relay's
+# own triple through the real CAN bus (oaddr pins the sender; drop it to
+# serve any node in the zone, like the panel without CHECK_OADDR).
+nickname: 0x20
+channel: PCAN_USBBUS2
+devices:
+  - type: relay
+    channel: 0
+    pulse_100ms: 10
+    zone: 1
+    subzone: 2
+    index: 0
+  - type: shutter
+    channel: 1
+    course_s: 20.0
+    zone: 1
+    subzone: 2
+    index: 1
+  - type: digital_input
+    channel: 2
+    zone: 1
+    subzone: 2
+    index: 2
+    follow:
+      - {class: 20, index: 0, zone: 1, subzone: 2}
+  - type: analog_input
+    channel: 3
+    kind: 6
+    zone: 0
+    subzone: 0
+    index: 3
+    hysteresis: 0.5
+    poll_interval_s: 60.0
+  - type: led_panel
+    leds: 8
+    bind:
+      - {led: 0, source: relay_0, rule: relay}
+      - {led: 1, source: digital_input_2, rule: digital}
+      - {led: 2, source: analog_input_3, rule: level, threshold: 25.0}

@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<vscp>
+  <module>
+    <name>HIL Remote Variables Test Node (0xDD)</name>
+    <model>VREMOTE-TEST-0xDD</model>
+    <version>1.0.0</version>
+    <changed>2026-11-21</changed>
+    <description lang="en">TEST ONLY virtual node for Remote Variables tab validation: one variable per type, deterministic seed values, PCAN 100 kbit/s, nickname 0xDD.</description>
+    <buffersize>8</buffersize>
+    <manufacturer>
+      <name>MPro Electronics (HIL test)</name>
+    </manufacturer>
+    <boot>
+      <algorithm>255</algorithm>
+      <blocksize>0</blocksize>
+      <blockcount>0</blockcount>
+    </boot>
+    <registers>
+      <reg page="0" offset="32" default="4"><name lang="en">RV Bool Raw</name><description lang="en">Flag register, bit 2 set.</description><access>rw</access></reg>
+      <reg page="0" offset="33" default="251"><name lang="en">RV Int8 Raw</name><description lang="en">Signed byte -5.</description><access>rw</access></reg>
+      <reg page="0" offset="34" default="42"><name lang="en">RV UInt8 Raw</name><description lang="en">Unsigned byte 42.</description><access>rw</access></reg>
+      <reg page="0" offset="35" default="2"><name lang="en">RV Int16 MSB</name><description lang="en">Signed 16-bit 650, MSB.</description><access>rw</access></reg>
+      <reg page="0" offset="36" default="138"><name lang="en">RV Int16 LSB</name><description lang="en">Signed 16-bit 650, LSB.</description><access>rw</access></reg>
+      <reg page="0" offset="37" default="4"><name lang="en">RV UInt16 MSB</name><description lang="en">Unsigned 16-bit 1234, MSB.</description><access>rw</access></reg>
+      <reg page="0" offset="38" default="210"><name lang="en">RV UInt16 LSB</name><description lang="en">Unsigned 16-bit 1234, LSB.</description><access>rw</access></reg>
+      <reg page="0" offset="39" default="255"><name lang="en">RV Int32 B0</name><description lang="en">Signed 32-bit -123456, MSB.</description><access>rw</access></reg>
+      <reg page="0" offset="40" default="254"><name lang="en">RV Int32 B1</name><description lang="en">Signed 32-bit -123456.</description><access>rw</access></reg>
+      <reg page="0" offset="41" default="29"><name lang="en">RV Int32 B2</name><description lang="en">Signed 32-bit -123456.</description><access>rw</access></reg>
+      <reg page="0" offset="42" default="192"><name lang="en">RV Int32 B3</name><description lang="en">Signed 32-bit -123456, LSB.</description><access>rw</access></reg>
+      <reg page="0" offset="43" default="18"><name lang="en">RV UInt32 B0</name><description lang="en">Unsigned 32-bit, MSB.</description><access>rw</access></reg>
+      <reg page="0" offset="44" default="52"><name lang="en">RV UInt32 B1</name><description lang="en">Unsigned 32-bit.</description><access>rw</access></reg>
+      <reg page="0" offset="45" default="86"><name lang="en">RV UInt32 B2</name><description lang="en">Unsigned 32-bit.</description><access>rw</access></reg>
+      <reg page="0" offset="46" default="120"><name lang="en">RV UInt32 B3</name><description lang="en">Unsigned 32-bit, LSB.</description><access>rw</access></reg>
+      <reg page="0" offset="47" default="255"><name lang="en">RV Int64 B0</name><description lang="en">Signed 64-bit -10, MSB.</description><access>rw</access></reg>
+      <reg page="0" offset="48" default="255"><name lang="en">RV Int64 B1</name><description lang="en">Signed 64-bit -10.</description><access>rw</access></reg>
+      <reg page="0" offset="49" default="255"><name lang="en">RV Int64 B2</name><description lang="en">Signed 64-bit -10.</description><access>rw</access></reg>
+      <reg page="0" offset="50" default="255"><name lang="en">RV Int64 B3</name><description lang="en">Signed 64-bit -10.</description><access>rw</access></reg>
+      <reg page="0" offset="51" default="255"><name lang="en">RV Int64 B4</name><description lang="en">Signed 64-bit -10.</description><access>rw</access></reg>
+      <reg page="0" offset="52" default="255"><name lang="en">RV Int64 B5</name><description lang="en">Signed 64-bit -10.</description><access>rw</access></reg>
+      <reg page="0" offset="53" default="255"><name lang="en">RV Int64 B6</name><description lang="en">Signed 64-bit -10.</description><access>rw</access></reg>
+      <reg page="0" offset="54" default="246"><name lang="en">RV Int64 B7</name><description lang="en">Signed 64-bit -10, LSB.</description><access>rw</access></reg>
+      <reg page="0" offset="55" default="0"><name lang="en">RV UInt64 B0</name><description lang="en">Unsigned 64-bit 42, MSB.</description><access>rw</access></reg>
+      <reg page="0" offset="56" default="0"><name lang="en">RV UInt64 B1</name><description lang="en">Unsigned 64-bit 42.</description><access>rw</access></reg>
+      <reg page="0" offset="57" default="0"><name lang="en">RV UInt64 B2</name><description lang="en">Unsigned 64-bit 42.</description><access>rw</access></reg>
+      <reg page="0" offset="58" default="0"><name lang="en">RV UInt64 B3</name><description lang="en">Unsigned 64-bit 42.</description><access>rw</access></reg>
+      <reg page="0" offset="59" default="0"><name lang="en">RV UInt64 B4</name><description lang="en">Unsigned 64-bit 42.</description><access>rw</access></reg>
+      <reg page="0" offset="60" default="0"><name lang="en">RV UInt64 B5</name><description lang="en">Unsigned 64-bit 42.</description><access>rw</access></reg>
+      <reg page="0" offset="61" default="0"><name lang="en">RV UInt64 B6</name><description lang="en">Unsigned 64-bit 42.</description><access>rw</access></reg>
+      <reg page="0" offset="62" default="42"><name lang="en">RV UInt64 B7</name><description lang="en">Unsigned 64-bit 42, LSB.</description><access>rw</access></reg>
+      <reg page="0" offset="63" default="63"><name lang="en">RV Float B0</name><description lang="en">IEEE-754 1.5, MSB.</description><access>rw</access></reg>
+      <reg page="0" offset="64" default="192"><name lang="en">RV Float B1</name><description lang="en">IEEE-754 1.5.</description><access>rw</access></reg>
+      <reg page="0" offset="65" default="0"><name lang="en">RV Float B2</name><description lang="en">IEEE-754 1.5.</description><access>rw</access></reg>
+      <reg page="0" offset="66" default="0"><name lang="en">RV Float B3</name><description lang="en">IEEE-754 1.5, LSB.</description><access>rw</access></reg>
+      <reg page="0" offset="67" default="63"><name lang="en">RV Double B0</name><description lang="en">IEEE-754 double 1.5, MSB.</description><access>rw</access></reg>
+      <reg page="0" offset="68" default="248"><name lang="en">RV Double B1</name><description lang="en">IEEE-754 double 1.5.</description><access>rw</access></reg>
+      <reg page="0" offset="69" default="0"><name lang="en">RV Double B2</name><description lang="en">IEEE-754 double 1.5.</description><access>rw</access></reg>
+      <reg page="0" offset="70" default="0"><name lang="en">RV Double B3</name><description lang="en">IEEE-754 double 1.5.</description><access>rw</access></reg>
+      <reg page="0" offset="71" default="0"><name lang="en">RV Double B4</name><description lang="en">IEEE-754 double 1.5.</description><access>rw</access></reg>
+      <reg page="0" offset="72" default="0"><name lang="en">RV Double B5</name><description lang="en">IEEE-754 double 1.5.</description><access>rw</access></reg>
+      <reg page="0" offset="73" default="0"><name lang="en">RV Double B6</name><description lang="en">IEEE-754 double 1.5.</description><access>rw</access></reg>
+      <reg page="0" offset="74" default="0"><name lang="en">RV Double B7</name><description lang="en">IEEE-754 double 1.5, LSB.</description><access>rw</access></reg>
+      <reg page="0" offset="75" default="7"><name lang="en">RV Date YY Hi</name><description lang="en">Date year high byte (2026 = 0x07EA).</description><access>rw</access></reg>
+      <reg page="0" offset="76" default="234"><name lang="en">RV Date YY Lo</name><description lang="en">Date year low byte (2026 = 0x07EA).</description><access>rw</access></reg>
+      <reg page="0" offset="77" default="11"><name lang="en">RV Date MM</name><description lang="en">Date month 11.</description><access>rw</access></reg>
+      <reg page="0" offset="78" default="20"><name lang="en">RV Date DD</name><description lang="en">Date day 20.</description><access>rw</access></reg>
+      <reg page="0" offset="79" default="21"><name lang="en">RV Time HH</name><description lang="en">Time hour 21.</description><access>rw</access></reg>
+      <reg page="0" offset="80" default="53"><name lang="en">RV Time MM</name><description lang="en">Time minute 53 (seed may drift; tests overwrite).</description><access>rw</access></reg>
+      <reg page="0" offset="81" default="8"><name lang="en">RV Time SS</name><description lang="en">Time second 08 (seed may drift; tests overwrite).</description><access>rw</access></reg>
+      <reg page="0" offset="82" default="86"><name lang="en">RV String C0</name><description lang="en">String V.</description><access>rw</access></reg>
+      <reg page="0" offset="83" default="83"><name lang="en">RV String C1</name><description lang="en">String S.</description><access>rw</access></reg>
+      <reg page="0" offset="84" default="67"><name lang="en">RV String C2</name><description lang="en">String C.</description><access>rw</access></reg>
+      <reg page="0" offset="85" default="80"><name lang="en">RV String C3</name><description lang="en">String P.</description><access>rw</access></reg>
+      <reg page="0" offset="86" default="0"><name lang="en">RV String C4</name><description lang="en">String padding.</description><access>rw</access></reg>
+      <reg page="0" offset="87" default="0"><name lang="en">RV String C5</name><description lang="en">String padding.</description><access>rw</access></reg>
+      <reg page="0" offset="88" default="0"><name lang="en">RV String C6</name><description lang="en">String padding.</description><access>rw</access></reg>
+      <reg page="0" offset="89" default="0"><name lang="en">RV String C7</name><description lang="en">String padding.</description><access>rw</access></reg>
+      <reg page="0" offset="90" default="1"><name lang="en">RV Block B0</name><description lang="en">Block 01.</description><access>rw</access></reg>
+      <reg page="0" offset="91" default="10"><name lang="en">RV Block B1</name><description lang="en">Block 0A.</description><access>rw</access></reg>
+      <reg page="0" offset="92" default="255"><name lang="en">RV Block B2</name><description lang="en">Block FF.</description><access>rw</access></reg>
+      <reg page="0" offset="93" default="0"><name lang="en">RV Block B3</name><description lang="en">Block 00.</description><access>rw</access></reg>
+    </registers>
+    <remotevars>
+      <remotevar name="RV Bool" type="bool" default="true" page="0" offset="32" bitpos="2" access="rw">
+        <description lang="en">Flag register, bit 2 set.</description>
+      </remotevar>
+      <remotevar name="RV Int8" type="int8_t" default="-5" page="0" offset="33" access="rw">
+        <description lang="en">Signed byte -5.</description>
+      </remotevar>
+      <remotevar name="RV UInt8" type="uint8_t" default="42" page="0" offset="34" access="rw">
+        <description lang="en">Unsigned byte 42.</description>
+      </remotevar>
+      <remotevar name="RV Int16" type="int16_t" default="650" page="0" offset="35" min="-32768" max="32767" access="rw">
+        <description lang="en">Signed 16-bit 650 (temp-threshold style).</description>
+      </remotevar>
+      <remotevar name="RV UInt16" type="uint16_t" default="1234" page="0" offset="37" min="0" max="65535" access="rw">
+        <description lang="en">Unsigned 16-bit 1234.</description>
+      </remotevar>
+      <remotevar name="RV Int32" type="int32_t" default="-123456" page="0" offset="39" access="rw">
+        <description lang="en">Signed 32-bit -123456.</description>
+      </remotevar>
+      <remotevar name="RV UInt32" type="uint32_t" default="305419896" page="0" offset="43" access="rw">
+        <description lang="en">Unsigned 32-bit 0x12345678.</description>
+      </remotevar>
+      <remotevar name="RV Int64" type="int64_t" default="-10" page="0" offset="47" access="rw">
+        <description lang="en">Signed 64-bit -10.</description>
+      </remotevar>
+      <remotevar name="RV UInt64" type="uint64_t" default="42" page="0" offset="55" access="rw">
+        <description lang="en">Unsigned 64-bit 42.</description>
+      </remotevar>
+      <remotevar name="RV Float" type="float" default="1.5" page="0" offset="63" access="rw">
+        <description lang="en">IEEE-754 float 1.5.</description>
+      </remotevar>
+      <remotevar name="RV Double" type="double" default="1.5" page="0" offset="67" access="rw">
+        <description lang="en">IEEE-754 double 1.5.</description>
+      </remotevar>
+      <remotevar name="RV Date" type="date" default="20-11-2026" page="0" offset="75" access="rw">
+        <description lang="en">Date 20-11-2026 (stored YY YY MM DD, 16-bit year).</description>
+      </remotevar>
+      <remotevar name="RV Time" type="time" default="21:35:08" page="0" offset="79" access="rw">
+        <description lang="en">Time 21:35:08 (stored HH MM SS).</description>
+      </remotevar>
+      <remotevar name="RV String" type="string" default="VSCP" page="0" offset="82" size="8" access="rw">
+        <description lang="en">String VSCP, zero-padded to 8 bytes.</description>
+      </remotevar>
+      <remotevar name="RV Block" type="block" default="01 0A FF 00" page="0" offset="90" size="4" access="rw">
+        <description lang="en">Binary block, space-separated hex.</description>
+      </remotevar>
+    </remotevars>
+  </module>
+</vscp>

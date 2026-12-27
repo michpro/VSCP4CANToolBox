@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<vscp>
+  <module>
+    <name>HIL Decision Matrix Test Node (0xDE)</name>
+    <model>VDM-TEST-0xDE</model>
+    <version>1.0.0</version>
+    <changed>2026-11-21</changed>
+    <description lang="en">TEST ONLY virtual node for Decision Matrix tab validation: 2 standard rows (row 1 selects EXT), 1 EXT row, 1 NG rule. PCAN 100 kbit/s, nickname 0xDE.</description>
+    <buffersize>8</buffersize>
+    <manufacturer>
+      <name>MPro Electronics (HIL test)</name>
+    </manufacturer>
+    <boot>
+      <algorithm>255</algorithm>
+      <blocksize>0</blocksize>
+      <blockcount>0</blockcount>
+    </boot>
+    <registers>
+      <reg page="1" offset="0" default="0"><name lang="en">DM Row0 Oaddr</name><description lang="en">Row 0 originating address.</description><access>rw</access></reg>
+      <reg page="1" offset="1" default="144"><name lang="en">DM Row0 Flags</name><description lang="en">Row 0 flags: ENABLE + MATCH_ZONE.</description><access>rw</access></reg>
+      <reg page="1" offset="2" default="255"><name lang="en">DM Row0 ClassMask</name><description lang="en">Row 0 class mask.</description><access>rw</access></reg>
+      <reg page="1" offset="3" default="20"><name lang="en">DM Row0 ClassFilter</name><description lang="en">Row 0 class filter: 20 INFORMATION.</description><access>rw</access></reg>
+      <reg page="1" offset="4" default="0"><name lang="en">DM Row0 TypeMask</name><description lang="en">Row 0 type mask (any type).</description><access>rw</access></reg>
+      <reg page="1" offset="5" default="0"><name lang="en">DM Row0 TypeFilter</name><description lang="en">Row 0 type filter.</description><access>rw</access></reg>
+      <reg page="1" offset="6" default="5"><name lang="en">DM Row0 Action</name><description lang="en">Row 0 action (TURN_ON).</description><access>rw</access></reg>
+      <reg page="1" offset="7" default="1"><name lang="en">DM Row0 ActionPar</name><description lang="en">Row 0 action parameter.</description><access>rw</access></reg>
+      <reg page="1" offset="8" default="10"><name lang="en">DM Row1 Oaddr</name><description lang="en">Row 1 originating address (checked).</description><access>rw</access></reg>
+      <reg page="1" offset="9" default="192"><name lang="en">DM Row1 Flags</name><description lang="en">Row 1 flags: ENABLE + CHECK_OADDR.</description><access>rw</access></reg>
+      <reg page="1" offset="10" default="255"><name lang="en">DM Row1 ClassMask</name><description lang="en">Row 1 class mask.</description><access>rw</access></reg>
+      <reg page="1" offset="11" default="30"><name lang="en">DM Row1 ClassFilter</name><description lang="en">Row 1 class filter: 30 CONTROL.</description><access>rw</access></reg>
+      <reg page="1" offset="12" default="255"><name lang="en">DM Row1 TypeMask</name><description lang="en">Row 1 type mask (exact type).</description><access>rw</access></reg>
+      <reg page="1" offset="13" default="5"><name lang="en">DM Row1 TypeFilter</name><description lang="en">Row 1 type filter: 5 TURNON.</description><access>rw</access></reg>
+      <reg page="1" offset="14" default="255"><name lang="en">DM Row1 Action</name><description lang="en">Row 1 action 0xFF selects the EXTENSION row.</description><access>rw</access></reg>
+      <reg page="1" offset="15" default="3"><name lang="en">DM Row1 ExtFlags</name><description lang="en">Row 1 ext flags: MATCH_PAR_0 + MATCH_PAR_3.</description><access>rw</access></reg>
+      <reg page="1" offset="24" default="1"><name lang="en">DM Ext1 Zone</name><description lang="en">EXT row 1 zone.</description><access>rw</access></reg>
+      <reg page="1" offset="25" default="2"><name lang="en">DM Ext1 SubZone</name><description lang="en">EXT row 1 sub-zone.</description><access>rw</access></reg>
+      <reg page="1" offset="26" default="1"><name lang="en">DM Ext1 Par0</name><description lang="en">EXT row 1 data[0] compare value.</description><access>rw</access></reg>
+      <reg page="1" offset="27" default="5"><name lang="en">DM Ext1 Par3</name><description lang="en">EXT row 1 data[3] compare value.</description><access>rw</access></reg>
+      <reg page="1" offset="28" default="0"><name lang="en">DM Ext1 Par4</name><description lang="en">EXT row 1 data[4] compare value.</description><access>rw</access></reg>
+      <reg page="1" offset="29" default="0"><name lang="en">DM Ext1 Par5</name><description lang="en">EXT row 1 data[5] compare value.</description><access>rw</access></reg>
+      <reg page="1" offset="30" default="6"><name lang="en">DM Ext1 Action</name><description lang="en">EXT row 1 action.</description><access>rw</access></reg>
+      <reg page="1" offset="31" default="2"><name lang="en">DM Ext1 ActionPar</name><description lang="en">EXT row 1 action parameter.</description><access>rw</access></reg>
+      <reg page="2" offset="0" default="1"><name lang="en">DM NG RuleCount</name><description lang="en">NG rule count.</description><access>rw</access></reg>
+    </registers>
+    <dm-ng page="2" size="80"/>
+    <dmatrix>
+      <level>1</level>
+      <start page="1" offset="0"/>
+      <rowcnt>2</rowcnt>
+      <action code="0x05">
+        <name lang="en">Turn on</name>
+        <description lang="en">Turn on the addressed output.</description>
+        <param>
+          <name lang="en">Action parameter</name>
+          <description lang="en">Output index.</description>
+          <valuelist>
+            <item value="0x00">
+              <name lang="en">Relay 1</name>
+              <description lang="en">First relay output.</description>
+            </item>
+            <item value="0x01">
+              <name lang="en">Relay 2</name>
+              <description lang="en">Second relay output.</description>
+            </item>
+          </valuelist>
+        </param>
+      </action>
+      <action code="0x06">
+        <name lang="en">Turn off</name>
+        <description lang="en">Turn off the addressed output.</description>
+        <param>
+          <name lang="en">Action parameter</name>
+          <description lang="en">Output index.</description>
+          <valuelist>
+            <item value="0x00">
+              <name lang="en">Relay 1</name>
+              <description lang="en">First relay output.</description>
+            </item>
+            <item value="0x01">
+              <name lang="en">Relay 2</name>
+              <description lang="en">Second relay output.</description>
+            </item>
+          </valuelist>
+        </param>
+      </action>
+      <action code="0x07">
+        <name lang="en">Toggle output</name>
+        <description lang="en">Toggle the addressed output (plain byte param, no named values).</description>
+        <param>
+          <name lang="en">Index</name>
+          <description lang="en">Output index (plain byte, no named values).</description>
+        </param>
+      </action>
+    </dmatrix>
+  </module>
+</vscp>

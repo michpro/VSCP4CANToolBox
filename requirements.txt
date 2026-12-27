@@ -10,6 +10,7 @@ pyserial
 pyusb
 libusb;sys_platform == 'win32'
 python-can==4.5.0
+PyYAML
 gs_usb;sys_platform == 'win32'
 pillow
 tk
