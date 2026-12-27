@@ -1,0 +1,39 @@
+flowchart TB
+    subgraph TOOLBOX["VSCP4CANToolBox (application)"]
+        GUI["GUI layer<br/>gui/*"]
+        VSCP["vscp package<br/>dictionary · message · tools"]
+        PHY["phy/driver.py"]
+    end
+
+    subgraph HIL["hil/ harness (TEST ONLY)"]
+        BOOT["hil/__init__.py<br/>bootstrap: libusb PATH +<br/>gui.common stub"]
+        SESS["hil/core/session.py<br/>CAN session + asyncio loop"]
+        NODE["hil/core/node.py<br/>register r/w, CONTROL,<br/>INFORMATION wait"]
+        SCEN["hil/core/scenario.py<br/>YAML given/when/then"]
+        VNODE["hil/virtual/node.py<br/>VirtualNode (own python-can bus)"]
+        DEV["hil/virtual/ · generic toolkit<br/>relay · dimmer · shutter · LEDs ·<br/>controllers · ActuatorBank · ModuleNode · FeedbackPort"]
+        BASE["hil/virtual/hardware_map.py<br/>generic HardwareMap base"]
+        PROD["hil/products/touch_switch/<br/>product layer: PanelNode · PanelFeedback ·<br/>PanelGui · TouchSwitch2BTNMap"]
+        STORE["hil/virtual/store.py<br/>JSON register store"]
+        LAUNCH["launchers<br/>vpanel · vdm · vactuator ·<br/>vbootloader · vremote_vars"]
+    end
+
+    CANBUS["CAN bus (real or virtual channel)"]
+
+    BOOT --> SESS
+    SESS --> NODE
+    SCEN --> NODE
+    SESS --> PHY
+    NODE --> VSCP
+    GUI --> PHY
+    PHY --> CANBUS
+    VNODE --> CANBUS
+    DEV --> VNODE
+    BASE --> DEV
+    PROD --> BASE
+    PROD --> DEV
+    PROD --> VNODE
+    STORE --> DEV
+    LAUNCH --> VNODE
+    LAUNCH --> DEV
+    LAUNCH --> PROD

@@ -9,6 +9,9 @@ The application was created in **Python**, using the **CustomTkinter** library t
 - [**VSCP4CANToolBox**](#vscp4cantoolbox)
   - [**Table of Contents**](#table-of-contents)
   - [**Features**](#features)
+  - [**Architecture**](#architecture)
+  - [**HIL harness**](#hil-harness)
+    - [**Example: CAN Touch Switch virtual panel (`vpanel`)**](#example-can-touch-switch-virtual-panel-vpanel)
   - [**Supported Hardware**](#supported-hardware)
   - [**gs\_usb Configuration (Windows)**](#gs_usb-configuration-windows)
   - [**Requirements**](#requirements)
@@ -116,6 +119,103 @@ The tool offers a range of functions essential for deploying VSCP-based automati
 * **Local MDF Server (HTTP):** The application runs a local HTTP server in the background, enabling offline handling of [MDF (Module Description File)](https://grodansparadis.github.io/vscp-doc-spec/#/./vscp_module_description_file) files.
   * If a device reports a configuration file in the `vscp.local` domain (e.g., `http://vscp.local/device_module.mdf`), the program automatically looks for this file in the local `mdf` directory (located in the application folder).
   * This solution allows for full device configuration without external internet access – simply place the appropriate `.mdf` files (containing XML or JSON structure) in the `mdf` folder.
+
+* **Message log tools:** the sniffer context menu saves the log to a file and loads a saved log back, and clears all or only the selected rows. Filtering supports node, class, type and priority, with "Hide All" to block everything without losing the configured rules.
+
+* **Preferences:** `Settings` → `Preferences` sets the stale node timeout (seconds, 0 = never remove a node) and the sweep interval; nodes that stop sending heartbeats are marked and then removed.
+
+## **Architecture**
+
+The tool is layered: the GUI talks to the `vscp` codec/dictionary package, which talks to `phy/driver.py` (a thin python-can wrapper) and from there to the CAN adapter.
+
+```mermaid
+flowchart TB
+    subgraph UI["GUI layer (customtkinter)"]
+        APP["Application"]
+        TABS["Tabs: registers, remote variables, decision matrix"]
+        PANELS["Panels: left, right"]
+    end
+    subgraph CODEC["Protocol layer (no Tk)"]
+        DICT["dictionary: class/type lookup + decoding"]
+        UNITS["units: conversion"]
+        DM["dm_codec: DM std/EXT/NG"]
+        RV["remote_vars: typed variables"]
+        TOOLS["tools: scan, register r/w, firmware"]
+    end
+    subgraph TRANSPORT["Transport"]
+        PHY["phy/driver.py (python-can)"]
+        CANBUS["CAN adapter"]
+    end
+    APP --> TABS
+    TABS --> DICT
+    TABS --> DM
+    TABS --> RV
+    PANELS --> TOOLS
+    TOOLS --> PHY
+    DICT --> UNITS
+    PHY --> CANBUS
+```
+
+All diagrams (rendered): [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
+
+## **HIL harness**
+
+`hil/` is a test harness and virtual device toolkit: it drives a real or virtual VSCP node over CAN, so panels, actuators, registers and firmware uploads can be exercised without a soldering iron. It is a test-only package (not for production) and it uses the toolbox code (`phy`, `vscp`, `gui.common`).
+
+```mermaid
+flowchart LR
+    SESS["Session<br/>CAN + asyncio"] --> NODE["Node<br/>register r/w, CONTROL,<br/>INFORMATION wait"]
+    SCEN["YAML scenario"] --> NODE
+    NODE --> PHY["phy/driver.py"]
+    PHY --> BUS["CAN bus"]
+    VN["VirtualNode<br/>(own python-can bus)"] --> BUS
+    DEV["devices: relay, dimmer,<br/>shutter, LEDs, button"] --> VN
+    HMAP["hardware map + JSON store"] --> DEV
+```
+
+Example (panel regression over a scenario file):
+
+```text
+HIL: scenario 'feedback timeout' panel=0x01 bitrate=100000
+  [PASS] probe: 0x01 answered
+  [PASS] read: FEEDBACK_TIMEOUT = 100
+  [PASS] register_eq: FEEDBACK_TIMEOUT == 100 (1.02s)
+HIL: 3/3 passed in 2.4s
+```
+
+Launchers (each has its own header with `Usage`): `hil/vpanel.py` (virtual panel with an optional Tk window), `hil/vdm.py`, `hil/vactuator.py`, `hil/vbootloader.py`, `hil/vremote_vars.py`, `hil/run.py` (scenario runner), `hil/sniff.py`.
+
+### Example: CAN Touch Switch virtual panel (`vpanel`)
+
+`hil/vpanel.py` is the reference example of a full product twin: a YAML
+composition (`hil/panels/touch_2btn.yaml`) plus a thin product layer
+(`hil/products/touch_switch/`) built on the generic `hil/virtual/` toolkit.
+It announces itself as a VSCP node on the bus, so the ToolBox can scan it,
+edit registers live, send events and upload firmware.
+
+```bash
+.venv\Scripts\python.exe hil/vpanel.py --config hil/panels/touch_2btn.yaml
+```
+
+The Tk window mirrors two buttons, LEDs, relays, Day/Night modes and the
+LED palette legend. The `Temp [°C/°F]` entry + `Set` (or Enter) follows the
+panel `TEMP_UNIT` bit (0 = °C, 1 = °F); the value is converted to physical
+Celsius for the simulated sensor, and crossing the configured threshold
+(registers 0x18/0x19, default 65 °C) runs the normal 1 Hz alarm/hysteresis
+path and shows `ALARM`. Kelvin is not a register option — it is the
+internal sensor base and the fixed VSCP MEASUREZONE payload unit (0.1 K),
+while the ToolBox event viewer can display measurements in K/C/F.
+ToolBox firmware upload is handled by the attached virtual bootloader
+(2 KiB × 54 blocks, RAM image), so the complete workflow can be exercised
+without hardware. During upload the simulated LED 1 shows the same
+bootloader activity signal as the panel (`blEnableLamp` → ACTION colour:
+on after ENTER, toggled per data chunk). YAML `gui:` controls the fixed
+window size, scrollbar and theme; the `registers:` section seeds demo
+wiring without overwriting persisted ToolBox edits.
+
+<p><img src="./docs/images/vpanel.png" alt="HIL virtual panel (vpanel)" width="360"></p>
+
+Detailed docs: [hil/README.md](./hil/README.md), [hil/virtual/README.md](./hil/virtual/README.md).
 
 ## **Supported Hardware**
 

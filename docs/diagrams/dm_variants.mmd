@@ -1,0 +1,12 @@
+flowchart LR
+    STD["Standard Level I row<br/>8 bytes<br/>oaddr · flags · classMask/Filter ·<br/>typeMask/Filter · action · actionPar<br/>VSCP specification"]
+    EXT["EXTENSION row<br/>+8 bytes in a second area<br/>std action == 0xFF<br/>BlueAndi vscp-dm.h"]
+    NG["NEXT GENERATION rule<br/>binary rule set on its own page<br/>[ruleCnt][size][action][cond...]<br/>BlueAndi vscp_dm_ng.h"]
+
+    INFO["GET_MATRIX_INFO<br/>Type 33 -> Type 34<br/>rows · offset · page"]
+    MDF["MDF dm section<br/>dmatrix start-page/offset/rowcount<br/>+ dm-ng page/size"]
+
+    INFO --> STD
+    STD -->|"any row action == 0xFF"| EXT
+    MDF --> NG
+    STD -.->|"shared row transport"| EXT

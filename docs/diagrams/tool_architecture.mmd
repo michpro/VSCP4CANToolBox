@@ -1,0 +1,35 @@
+flowchart TB
+    subgraph UI["GUI layer (customtkinter)"]
+        APP["gui/application.py<br/>Application"]
+        TABS["Tabs<br/>tab_registers · tab_remote_vars · tab_dm"]
+        BASE["gui/tab_base.py<br/>ConfigTabBase scaffold"]
+        PANELS["Panels<br/>panel_left · panel_right"]
+    end
+
+    subgraph CODEC["Protocol layer (no Tk)"]
+        DICT["vscp/dictionary.py<br/>class/type lookup + decoding"]
+        UNITS["vscp/units.py<br/>unit conversion"]
+        DM["vscp/dm_codec.py<br/>DM std/EXT/NG"]
+        RV["vscp/remote_vars.py<br/>typed variables"]
+        MSG["vscp/message.py<br/>CAN id <-> VSCP"]
+        TOOLS["vscp/tools.py<br/>node scan, register r/w,<br/>firmware upload"]
+    end
+
+    subgraph TRANSPORT["Transport"]
+        PHY["phy/driver.py<br/>python-can wrapper"]
+        CANBUS["CAN adapter<br/>PCAN · gs_usb · slcan · socketcan"]
+    end
+
+    APP --> TABS
+    TABS --> BASE
+    TABS --> PANELS
+    BASE --> DICT
+    BASE --> UNITS
+    TABS --> DM
+    TABS --> RV
+    TOOLS --> MSG
+    MSG --> DICT
+    DICT --> UNITS
+    PANELS --> TOOLS
+    TOOLS --> PHY
+    PHY --> CANBUS

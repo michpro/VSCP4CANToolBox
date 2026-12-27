@@ -1,0 +1,20 @@
+sequenceDiagram
+    participant AD as CAN adapter
+    participant PHY as phy/driver.py
+    participant CB as vscp.Callback
+    participant MSG as vscp/message.py
+    participant D as vscp/dictionary.py
+    participant UI as gui/panel_right.py
+    participant DM as gui/tab_dm.py
+
+    AD->>PHY: raw CAN frame
+    PHY->>CB: can.Notifier delivers Message
+    CB->>MSG: parse_id(arbitration_id)
+    MSG->>D: class_name / type_name / priority_name
+    D-->>MSG: human names
+    CB->>UI: message_dispatcher(msg)
+    UI->>D: parse_data(class, type, data)
+    D->>D: unit conversion (vscp/units.py)
+    D-->>UI: [description, value] rows
+    DM->>PHY: extended_page_read/write_register
+    PHY->>AD: CAN frames
