@@ -20,6 +20,7 @@ _set_scan_widget_state_cb: object = None
 _neighbours_handle: object = None
 _event_info_handle: object = None
 _progress_observers: list = []
+_progress_scopes: list = []
 _filter_blocking_observers = []
 _auto_discovery_enabled: bool = False
 
@@ -35,15 +36,59 @@ def add_progress_observer(observer: Callable[[float], None]) -> None:
         _progress_observers.append(observer)
 
 
-def update_progress(progress_val: float) -> None:
+def update_progress(progress_val: float, scope: object | None = None) -> None:
     """
     Notifies all registered observers of the current progress.
 
+    When at least one progress scope is active (see begin_progress_scope),
+    only updates carrying the token of the most recently opened scope are
+    delivered. Updates from other tasks (legacy unscoped calls, low-level
+    VSCP helpers, other tabs) are ignored while the scope runs, so one
+    multi-step operation keeps one continuous sweep on the status bar.
+
     Args:
         progress_val: Progress value between 0.0 and 1.0.
+        scope: Optional scope token from begin_progress_scope(); None keeps
+            the legacy unscoped behavior.
     """
+    if _progress_scopes:
+        if scope is None or _progress_scopes[-1] is not scope:
+            return
+    elif scope is not None:
+        return
     for observer in _progress_observers:
         observer(progress_val)
+
+
+def begin_progress_scope() -> object:
+    """
+    Opens a progress scope and returns its opaque token.
+
+    While at least one scope is open, update_progress() delivers only
+    updates that carry the token of the most recently opened scope.
+    Close the scope with end_progress_scope(token) when the operation ends.
+
+    Returns:
+        object: Token identifying the opened scope.
+    """
+    token = object()
+    _progress_scopes.append(token)
+    return token
+
+
+def end_progress_scope(token: object) -> None:
+    """
+    Closes a progress scope opened by begin_progress_scope().
+
+    Closing an unknown or already closed token is a no-op.
+
+    Args:
+        token: Scope token returned by begin_progress_scope().
+    """
+    try:
+        _progress_scopes.remove(token)
+    except ValueError:
+        pass
 
 
 def add_set_state_callback(callback: Callable[[str], None]) -> None:

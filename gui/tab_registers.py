@@ -17,7 +17,7 @@ import tk_async_execute as tae
 from CTkMessagebox import CTkMessagebox
 import vscp
 from vscp import reg_config
-from gui.common import update_progress
+from gui.common import update_progress, begin_progress_scope, end_progress_scope
 from .info_widget import ScrollableInfoTable
 from .treeview import CTkTreeview
 from .tooltip import ToolTip
@@ -220,98 +220,104 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
         Helper method to execute read operations for a provided map of registers.
 
         Handles node probing, chunking, reading from VSCP, and UI updates.
+        The operation owns the status progress bar while it runs (progress
+        scope), so concurrent tasks cannot reset the bar mid-read.
 
         Args:
             registers_map: A dictionary where keys are page numbers (int)
                                   and values are lists of register addresses (int) to read.
             start_progress: Initial progress bar value (0.0 to 1.0).
         """
-        vscp.set_async_work(True)
-        update_progress(start_progress)
+        scope = begin_progress_scope()
+        try:
+            vscp.set_async_work(True)
+            update_progress(start_progress, scope)
 
-        if not registers_map:
+            if not registers_map:
+                vscp.set_async_work(False)
+                update_progress(1.0, scope)
+                return
+
+            # 1. Check if node is online
+            found_node = await vscp.probe_node(self.node_id)
+            if found_node is None:
+                vscp.set_async_work(False)
+                update_progress(1.0, scope)
+                return
+
+            # 2. Calculate total chunks for progress bar
+            sorted_pages = sorted(registers_map.keys())
+            total_chunks = 0
+
+            for page in sorted_pages:
+                addresses = sorted(registers_map[page])
+                if not addresses:
+                    continue
+
+                # Group contiguous registers into chunks (max size 4)
+                current_chunk_len = 1
+                current_reg = addresses[0]
+                current_page_chunks = 1
+
+                for addr in addresses[1:]:
+                    if addr == current_reg + 1 and current_chunk_len < 4:
+                        current_chunk_len += 1
+                        current_reg = addr
+                    else:
+                        current_page_chunks += 1
+                        current_chunk_len = 1
+                        current_reg = addr
+                total_chunks += current_page_chunks
+
+            # Calculate progress step
+            step = (0.9 - start_progress) / total_chunks if total_chunks > 0 else 0
+            progress = start_progress + (0.1 if start_progress == 0 else 0)
+            update_progress(progress, scope)
+
+            # 3. Read registers page by page
+            for page in sorted_pages:
+                addresses = sorted(registers_map[page])
+                if not addresses:
+                    continue
+
+                chunks = []
+                current_chunk = [addresses[0]]
+
+                for addr in addresses[1:]:
+                    if addr == current_chunk[-1] + 1 and len(current_chunk) < 4:
+                        current_chunk.append(addr)
+                    else:
+                        chunks.append(current_chunk)
+                        current_chunk = [addr]
+                chunks.append(current_chunk)
+
+                vscp_page = 0 if page < 0 else page
+
+                for chunk in chunks:
+                    start_reg = chunk[0]
+                    count = len(chunk)
+
+                    values = await vscp.extended_page_read_register(self.node_id, vscp_page, start_reg, count) # pylint: disable=line-too-long
+
+                    if values:
+                        for idx, val in enumerate(values):
+                            reg_addr = start_reg + idx
+                            hex_value = f'0x{val:02X}'
+
+                            if reg_addr in self.registers_data[page]:
+                                self.registers_data[page][reg_addr]['value'] = hex_value
+                                self.registers_data[page][reg_addr]['to_sync'] = vscp.mdf.sync_read
+
+                            self._update_treeview_value(page, reg_addr, hex_value, set_sync=vscp.mdf.sync_read) # pylint: disable=line-too-long
+
+                    progress += step
+                    update_progress(progress, scope)
+
             vscp.set_async_work(False)
-            update_progress(1.0)
-            return
-
-        # 1. Check if node is online
-        found_node = await vscp.probe_node(self.node_id)
-        if found_node is None:
-            vscp.set_async_work(False)
-            update_progress(1.0)
-            return
-
-        # 2. Calculate total chunks for progress bar
-        sorted_pages = sorted(registers_map.keys())
-        total_chunks = 0
-
-        for page in sorted_pages:
-            addresses = sorted(registers_map[page])
-            if not addresses:
-                continue
-
-            # Group contiguous registers into chunks (max size 4)
-            current_chunk_len = 1
-            current_reg = addresses[0]
-            current_page_chunks = 1
-
-            for addr in addresses[1:]:
-                if addr == current_reg + 1 and current_chunk_len < 4:
-                    current_chunk_len += 1
-                    current_reg = addr
-                else:
-                    current_page_chunks += 1
-                    current_chunk_len = 1
-                    current_reg = addr
-            total_chunks += current_page_chunks
-
-        # Calculate progress step
-        step = (0.9 - start_progress) / total_chunks if total_chunks > 0 else 0
-        progress = start_progress + (0.1 if start_progress == 0 else 0)
-        update_progress(progress)
-
-        # 3. Read registers page by page
-        for page in sorted_pages:
-            addresses = sorted(registers_map[page])
-            if not addresses:
-                continue
-
-            chunks = []
-            current_chunk = [addresses[0]]
-
-            for addr in addresses[1:]:
-                if addr == current_chunk[-1] + 1 and len(current_chunk) < 4:
-                    current_chunk.append(addr)
-                else:
-                    chunks.append(current_chunk)
-                    current_chunk = [addr]
-            chunks.append(current_chunk)
-
-            vscp_page = 0 if page < 0 else page
-
-            for chunk in chunks:
-                start_reg = chunk[0]
-                count = len(chunk)
-
-                values = await vscp.extended_page_read_register(self.node_id, vscp_page, start_reg, count) # pylint: disable=line-too-long
-
-                if values:
-                    for idx, val in enumerate(values):
-                        reg_addr = start_reg + idx
-                        hex_value = f'0x{val:02X}'
-
-                        if reg_addr in self.registers_data[page]:
-                            self.registers_data[page][reg_addr]['value'] = hex_value
-                            self.registers_data[page][reg_addr]['to_sync'] = vscp.mdf.sync_read
-
-                        self._update_treeview_value(page, reg_addr, hex_value, set_sync=vscp.mdf.sync_read) # pylint: disable=line-too-long
-
-                progress += step
-                update_progress(progress)
-
-        vscp.set_async_work(False)
-        update_progress(1.0)
-        self._notify_remote_vars()
+            update_progress(1.0, scope)
+            self._notify_remote_vars()
+        finally:
+            end_progress_scope(scope)
 
 
     async def _execute_write_registers(self, registers_map: dict, stop_on_error: bool = False) -> dict: # pylint: disable=too-many-locals, too-many-branches, too-many-statements
@@ -321,6 +327,8 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
         Handles node probing, chunking, writing to VSCP, verification, and UI updates.
         Returns a report so callers (e.g. configuration restore) can show mismatches
         and transfer errors. Existing menu actions ignore the return value.
+        The operation owns the status progress bar while it runs (progress
+        scope), so concurrent tasks cannot reset the bar mid-write.
 
         Args:
             registers_map: A dictionary where keys are page numbers (int)
@@ -339,120 +347,124 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
             'errors': [],
             'aborted': False,
         }
-        vscp.set_async_work(True)
-        update_progress(0.0)
+        scope = begin_progress_scope()
+        try:
+            vscp.set_async_work(True)
+            update_progress(0.0, scope)
 
-        if not registers_map:
-            vscp.set_async_work(False)
-            update_progress(1.0)
-            return report
+            if not registers_map:
+                vscp.set_async_work(False)
+                update_progress(1.0, scope)
+                return report
 
-        # 1. Check if node is online
-        found_node = await vscp.probe_node(self.node_id)
-        if found_node is None:
-            report['errors'].append({
-                'page': None, 'offset': None, 'count': 0,
-                'reason': 'node probe failed'})
-            vscp.set_async_work(False)
-            update_progress(1.0)
-            return report
-        report['probed'] = True
+            # 1. Check if node is online
+            found_node = await vscp.probe_node(self.node_id)
+            if found_node is None:
+                report['errors'].append({
+                    'page': None, 'offset': None, 'count': 0,
+                    'reason': 'node probe failed'})
+                vscp.set_async_work(False)
+                update_progress(1.0, scope)
+                return report
+            report['probed'] = True
 
-        # 2. Calculate total chunks for progress bar
-        sorted_pages = sorted(registers_map.keys())
-        total_chunks = 0
+            # 2. Calculate total chunks for progress bar
+            sorted_pages = sorted(registers_map.keys())
+            total_chunks = 0
 
-        for page in sorted_pages:
-            addresses = sorted(registers_map[page].keys())
-            if not addresses:
-                continue
+            for page in sorted_pages:
+                addresses = sorted(registers_map[page].keys())
+                if not addresses:
+                    continue
 
-            current_len = 1
-            current_prev = addresses[0]
-            current_page_chunks = 1
+                current_len = 1
+                current_prev = addresses[0]
+                current_page_chunks = 1
 
-            for addr in addresses[1:]:
-                if addr == current_prev + 1 and current_len < 4:
-                    current_len += 1
-                else:
-                    current_page_chunks += 1
-                    current_len = 1
-                current_prev = addr
-            total_chunks += current_page_chunks
+                for addr in addresses[1:]:
+                    if addr == current_prev + 1 and current_len < 4:
+                        current_len += 1
+                    else:
+                        current_page_chunks += 1
+                        current_len = 1
+                    current_prev = addr
+                total_chunks += current_page_chunks
 
-        step = 0.9 / total_chunks if total_chunks > 0 else 0
-        progress = 0.1
-        update_progress(progress)
+            step = 0.9 / total_chunks if total_chunks > 0 else 0
+            progress = 0.1
+            update_progress(progress, scope)
 
-        # 3. Write registers page by page
-        aborted = False
-        for page in sorted_pages:
-            if aborted:
-                break
-            addresses = sorted(registers_map[page].keys())
-            if not addresses:
-                continue
-
-            # Grouping Logic into separate write operations
-            write_ops = []
-            curr_op_start = addresses[0]
-            curr_op_vals = [registers_map[page][curr_op_start]]
-
-            for addr in addresses[1:]:
-                if addr == curr_op_start + len(curr_op_vals) and len(curr_op_vals) < 4:
-                    curr_op_vals.append(registers_map[page][addr])
-                else:
-                    write_ops.append((curr_op_start, curr_op_vals))
-                    curr_op_start = addr
-                    curr_op_vals = [registers_map[page][addr]]
-            write_ops.append((curr_op_start, curr_op_vals))
-
-            vscp_page = 0 if page < 0 else page
-
-            for start_reg, values in write_ops:
-                returned_values = await vscp.extended_page_write_register(self.node_id, vscp_page, start_reg, values) # pylint: disable=line-too-long
-
-                if returned_values:
-                    # Update local data and UI with the values read back; compare
-                    # the readback against the requested bytes for the report.
-                    for idx in range(len(values)):
-                        reg_addr = start_reg + idx
-                        requested = values[idx]
-                        readback = returned_values[idx] if idx < len(returned_values) else None
-                        if readback is None:
-                            report['mismatches'].append({
-                                'page': page, 'offset': reg_addr,
-                                'requested': requested, 'readback': None})
-                            continue
-                        hex_value = f'0x{readback:02X}'
-
-                        if reg_addr in self.registers_data.get(page, {}):
-                            self.registers_data[page][reg_addr]['value'] = hex_value
-                            self.registers_data[page][reg_addr]['to_sync'] = vscp.mdf.sync_read
-
-                        self._update_treeview_value(page, reg_addr, hex_value, set_sync=vscp.mdf.sync_read) # pylint: disable=line-too-long
-                        if readback == requested:
-                            report['written'].append((page, reg_addr, requested))
-                        else:
-                            report['mismatches'].append({
-                                'page': page, 'offset': reg_addr,
-                                'requested': requested, 'readback': readback})
-                else:
-                    report['errors'].append({
-                        'page': page, 'offset': start_reg, 'count': len(values),
-                        'reason': 'no response'})
-                    if True is stop_on_error:
-                        aborted = True
-                        report['aborted'] = True
-                progress += step
-                update_progress(progress)
+            # 3. Write registers page by page
+            aborted = False
+            for page in sorted_pages:
                 if aborted:
                     break
+                addresses = sorted(registers_map[page].keys())
+                if not addresses:
+                    continue
 
-        vscp.set_async_work(False)
-        update_progress(1.0)
-        self._notify_remote_vars()
-        return report
+                # Grouping Logic into separate write operations
+                write_ops = []
+                curr_op_start = addresses[0]
+                curr_op_vals = [registers_map[page][curr_op_start]]
+
+                for addr in addresses[1:]:
+                    if addr == curr_op_start + len(curr_op_vals) and len(curr_op_vals) < 4:
+                        curr_op_vals.append(registers_map[page][addr])
+                    else:
+                        write_ops.append((curr_op_start, curr_op_vals))
+                        curr_op_start = addr
+                        curr_op_vals = [registers_map[page][addr]]
+                write_ops.append((curr_op_start, curr_op_vals))
+
+                vscp_page = 0 if page < 0 else page
+
+                for start_reg, values in write_ops:
+                    returned_values = await vscp.extended_page_write_register(self.node_id, vscp_page, start_reg, values) # pylint: disable=line-too-long
+
+                    if returned_values:
+                        # Update local data and UI with the values read back; compare
+                        # the readback against the requested bytes for the report.
+                        for idx in range(len(values)):
+                            reg_addr = start_reg + idx
+                            requested = values[idx]
+                            readback = returned_values[idx] if idx < len(returned_values) else None
+                            if readback is None:
+                                report['mismatches'].append({
+                                    'page': page, 'offset': reg_addr,
+                                    'requested': requested, 'readback': None})
+                                continue
+                            hex_value = f'0x{readback:02X}'
+
+                            if reg_addr in self.registers_data.get(page, {}):
+                                self.registers_data[page][reg_addr]['value'] = hex_value
+                                self.registers_data[page][reg_addr]['to_sync'] = vscp.mdf.sync_read
+
+                            self._update_treeview_value(page, reg_addr, hex_value, set_sync=vscp.mdf.sync_read) # pylint: disable=line-too-long
+                            if readback == requested:
+                                report['written'].append((page, reg_addr, requested))
+                            else:
+                                report['mismatches'].append({
+                                    'page': page, 'offset': reg_addr,
+                                    'requested': requested, 'readback': readback})
+                    else:
+                        report['errors'].append({
+                            'page': page, 'offset': start_reg, 'count': len(values),
+                            'reason': 'no response'})
+                        if True is stop_on_error:
+                            aborted = True
+                            report['aborted'] = True
+                    progress += step
+                    update_progress(progress, scope)
+                    if aborted:
+                        break
+
+            vscp.set_async_work(False)
+            update_progress(1.0, scope)
+            self._notify_remote_vars()
+            return report
+        finally:
+            end_progress_scope(scope)
 
 
     async def _read_all_registers(self, start_progress: float = 0.0) -> None:
