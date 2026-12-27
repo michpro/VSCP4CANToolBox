@@ -82,15 +82,15 @@ The tool offers a range of functions essential for deploying VSCP-based automati
 
 * **Decision Matrix:** Viewer and editor for the node's internal Decision Matrix (DM), covering the standard Level I rows, the EXTENSION rows and the NEXT GENERATION rule set. Rows are edited in place (match by class/type, action and parameter) with a detail panel per row.
 
-  > [!NOTE]
-  > EXTENSION and NEXT GENERATION rows are BlueAndi extensions of [vscp-arduino](https://github.com/BlueAndi/vscp-arduino), not part of the VSCP specification. Standard Level I rows follow the specification.
-
   <details>
   <summary>📷 View Decision Matrix (click to expand)</summary>
   <img src="./docs/images/dm_tab.png" alt="Decision Matrix" width="100%"><br>
   <img src="./docs/images/dm_ext.png" alt="Decision Matrix - extension rows" width="100%"><br>
   <img src="./docs/images/dm_ng.png" alt="Decision Matrix - NG rules" width="100%">
   </details>
+
+> [!NOTE]
+> EXTENSION and NEXT GENERATION rows are BlueAndi extensions of [vscp-arduino](https://github.com/BlueAndi/vscp-arduino), not part of the VSCP specification. Standard Level I rows follow the specification.
 
 * **Remote Variables:** Interface for reading and writing standard VSCP remote variables (strings, integers, floats, booleans, date/time and blocks) stored directly in the device's memory, with inline editing and valuelist/bit widgets driven by the MDF.
 
