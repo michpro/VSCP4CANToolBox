@@ -45,15 +45,45 @@ if "gui.common" not in sys.modules:
     import importlib.util as _ilu
     _common_stub = types.ModuleType("gui.common")
 
-    def _noop_progress(_value: float) -> None:
+    def _noop_progress(_value: float, _scope: object | None = None) -> None:
         """
         Headless progress sink (replaced by on_progress observers).
 
         Args:
             _value: Progress value between 0.0 and 1.0 (ignored).
+            _scope: Optional progress scope token (ignored).
+        """
+
+    def _noop_begin_progress_scope() -> object:
+        """
+        Headless progress scope token (the stub never filters updates).
+
+        Returns:
+            object: Opaque scope token.
+        """
+        return object()
+
+    def _noop_end_progress_scope(_token: object) -> None:
+        """
+        Headless progress scope release (no-op in the stub).
+
+        Args:
+            _token: Scope token returned by _noop_begin_progress_scope.
+        """
+
+    def _noop_set_app_icon(_window: object, _icon_path: str) -> None:
+        """
+        Headless icon setter (no-op in the stub).
+
+        Args:
+            _window: Tk/Toplevel window handle (ignored).
+            _icon_path: Path to the icon file (ignored).
         """
 
     _common_stub.update_progress = _noop_progress
+    _common_stub.begin_progress_scope = _noop_begin_progress_scope
+    _common_stub.end_progress_scope = _noop_end_progress_scope
+    _common_stub.set_app_icon = _noop_set_app_icon
     _real_gui = sys.modules.get("gui")
     if _real_gui is not None and hasattr(_real_gui, "__path__"):
         _real_gui.common = _common_stub
