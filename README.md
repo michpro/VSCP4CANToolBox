@@ -80,6 +80,12 @@ The tool offers a range of functions essential for deploying VSCP-based automati
   <img src="./docs/images/registers_config_2.png" alt="Register Configuration" width="100%">
   </details>
 
+* **Register Configuration Profiles:** The Registers tab context menu offers **Save configuration...** and **Load configuration...** for versioned JSON configuration profiles.
+  * **Save configuration...** selects which application registers (`std`, read/write, page >= 0, offset `0x00`–`0x7F` from the MDF) to store. The selection can be filtered and pruned, so device-specific registers (e.g. zone/subzone assignments, per-channel index/zone or RTC calibration) can be excluded or removed from the file; standard VSCP registers (`0x80`–`0xFF`) are never part of a profile.
+  * **Load configuration...** validates and previews the file before writing. A profile is sparse: only registers present in the file are written, all others are left untouched.
+  * **Safety:** loading is blocked when the profile device identity (name, model, manufacturer) does not match the target MDF (e.g. a panel profile on an actuator), and warns when the register-map SHA-256 fingerprint differs (different MDF/firmware version). Identity comes from the MDF loaded for the node (devices do not report a separate product ID on the bus). Entries outside the target map, read-only registers, out-of-range values and duplicates are rejected; invalid entries must be explicitly unchecked in the preview.
+  * After restoring, the tool reports verified writes, readback mismatches and transfer errors, and offers a device restart (Type 8, nickname kept) so the node reloads its configuration.
+
 * **Decision Matrix:** Viewer and editor for the node's internal Decision Matrix (DM), covering the standard Level I rows, the EXTENSION rows and the NEXT GENERATION rule set. Rows are edited in place (match by class/type, action and parameter) with a detail panel per row.
 
   <details>
