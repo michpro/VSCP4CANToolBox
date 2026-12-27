@@ -1,0 +1,8 @@
+# 00-sanity — HIL smoke test (panel required, ping + read only).
+# Always first: if it fails, do not run the rest.
+name: sanity ping + read
+when:
+  - probe: {nickname: 1}
+  - read: {register: FEEDBACK_TIMEOUT, expect: [100]}
+then:
+  - register_eq: {register: FEEDBACK_TIMEOUT, values: [100]}

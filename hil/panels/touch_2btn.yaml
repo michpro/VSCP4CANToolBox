@@ -1,0 +1,46 @@
+# HIL virtual panel: CAN Touch Switch 2BTN (default composition).
+# Mirrors the hardware: 2 keys, 2 relays, TOGGLE on click, LED feedback.
+# Transport/identity come from the node section (CLI flags override).
+node:
+  nickname: 0x10
+  channel: PCAN_USBBUS2
+  interface: pcan
+  bitrate: 100000
+  mdf_url: "vscp.local/mdf/touch_2btn.mdf"
+store: hil/panels/touch_2btn.json
+hardware_map: TouchSwitch2BTNMap
+# Exact virtual panel window dimensions; resizable=false blocks mouse resize.
+gui:
+  width: 360
+  height: 484
+  resizable: false
+  scrollable: false
+  appearance: system  # system | light | dark
+inputs:
+  - {id: 0}
+  - {id: 1}
+outputs:
+  - {id: 0, type: relay, zone: 1, subzone: 2, index: 0}
+  - {id: 1, type: relay, zone: 1, subzone: 2, index: 1}
+# Test wiring (not factory): the twin maps OUT_MODE and the event blocks
+# from the registers, these registers make the demo behave like the hardware
+# setup used in the scenarios (TOGGLE relay on click, TX ON/OFF, LED feedback).
+# Only seeded when a register is missing in the store; ToolBox edits persist.
+registers:
+  button_pages: [1, 2]
+  values:
+    "1:0": 0x17      # Btn 1 control: enable + LED feedback + double + long
+    "2:0": 0x17
+    "1:2": 0x02      # Out 1 mode: TOGGLE
+    "2:2": 0x02
+    "1:3": 0x0A      # Out pulse time: 10 x 100 ms
+    "2:3": 0x0A
+    "1:5": 0x06      # Click OFF alternate: TURN_OFF
+    "2:5": 0x06
+    "1:0xD": 0x05    # Click ON primary: TURN_ON
+    "2:0xD": 0x05
+    "1:0x14": 0x03   # Click ON expected LED feedback: ON
+    "2:0x14": 0x03
+junction:
+  max_rules: 40
+  feedback_timeout_s: 1.0

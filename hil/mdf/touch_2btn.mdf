@@ -1,0 +1,669 @@
+<?xml version='1.0' encoding='utf-8'?>
+<vscp>
+    <module>
+        <name>MPro InWall Touch Panel RGB (1/2-Button)</name>
+        <model>TouchPanel-RGB-1B/2B</model>
+        <version>2.0.0</version>
+        <changed>2026-11-14</changed>
+        <description lang="en">Professional InWall Touch Panel (1 or 2 buttons) with RGB Feedback, embedded Temperature Sensor and Physical Output Relays. VSCP Level I compliant. NOTE: CAN bus speed is 100 kbit/s — set your adapter to 100 kbit/s before scanning (VSCP Works defaults to 125 kbit/s).</description>
+        <infourl />
+        <buffersize>8</buffersize>
+
+        <manufacturer>
+            <name>MPro Electronics</name>
+            <address>
+                <country>Poland</country>
+            </address>
+            <email>
+                <address>none</address>
+            </email>
+        </manufacturer>
+
+        <boot>
+            <algorithm>0</algorithm>
+            <blocksize>2048</blocksize>
+            <blockcount>54</blockcount>
+        </boot>
+
+        <registers>
+            
+            
+            
+
+            <reg page="0" offset="0" default="0">
+                <name lang="en">Device: Zone</name>
+                <description lang="en">The native zone of this device. Used as the origin point for temperature reports and hardware alarms.</description>
+                <access>rw</access>
+            </reg>
+
+            <reg page="0" offset="1" default="0">
+                <name lang="en">Device: SubZone</name>
+                <description lang="en">The native sub-zone of this device.</description>
+                <access>rw</access>
+            </reg>
+
+            <reg page="0" offset="2" default="0x37">
+                <name lang="en">Global: Control</name>
+                <description lang="en">Global behavior flags and sensor configuration. Bit 6: standalone mode (panel works without CAN network).</description>
+                <access>rw</access>
+                <bit pos="0" default="1"><name lang="en">Enable Hardware Error Reports via VSCP CLASS1.ERROR</name></bit>
+                <bit pos="1" default="1"><name lang="en">Enable Hardware Error Reports on the panel LEDs</name></bit>
+                <bit pos="2" default="1"><name lang="en">Enable Async Temperature Alarms</name></bit>
+                <bit pos="3" default="0"><name lang="en">Temp Unit (0=Celsius, 1=Fahrenheit)</name></bit>
+                <bit pos="4" default="1"><name lang="en">Enable Auto Day/Night Mode via Network Events</name></bit>
+                <bit pos="5" default="1"><name lang="en">Enable 'Sync On Boot' via Network Events</name></bit>
+                <bit pos="6" default="0"><name lang="en">Standalone Mode (no network required, bus-off muted)</name></bit>
+                <bit pos="7" default="0"><name lang="en">Enable Logarithmic Dimming Curve (CIE 1931)</name></bit>
+            </reg>
+
+            <reg page="0" offset="16" default="64">
+                <name lang="en">Global: Day Brightness</name>
+                <description lang="en">Sets the global brightness for all RGB LEDs during the day (0-255).</description>
+                <access>rw</access>
+            </reg>
+
+            <reg page="0" offset="17" default="10">
+                <name lang="en">Global: Night Brightness</name>
+                <description lang="en">Sets the global brightness for all RGB LEDs in night mode (0-255).</description>
+                <access>rw</access>
+            </reg>
+
+            <reg page="0" offset="18" default="5" min="1" max="255">
+                <name lang="en">Global: Debounce Time</name>
+                <description lang="en">Hardware debounce time in x10ms steps (Default 5 = 50ms).</description>
+                <access>rw</access>
+            </reg>
+
+            <reg page="0" offset="19" default="40" min="10" max="255">
+                <name lang="en">Global: Double Click Time</name>
+                <description lang="en">Max time between clicks to register as double click (x10ms). Default 400ms.</description>
+                <access>rw</access>
+            </reg>
+
+            <reg page="0" offset="20" default="30" min="5" max="100">
+                <name lang="en">Global: Long Click Time</name>
+                <description lang="en">Time to hold button to register Long Click (x100ms). Default 3000ms.</description>
+                <access>rw</access>
+            </reg>
+
+            <reg page="0" offset="21" default="0" min="0" max="255">
+                <name lang="en">Global: Long Click Interval</name>
+                <description lang="en">
+                    Specific interval for cyclic long click triggers (x10ms).
+                    Set to 0 to disable =&gt; Use 'Long Click Time' value as interval.
+                    Default 0 = disabled.
+                </description>
+                <access>rw</access>
+            </reg>
+
+            <reg page="0" offset="22" default="100" min="10" max="255">
+                <name lang="en">Global: Feedback Timeout</name>
+                <description lang="en">Timeout waiting for VSCP Information event to confirm status (x10ms). Default 1s.</description>
+                <access>rw</access>
+            </reg>
+
+            <reg page="0" offset="23" default="0">
+                <name lang="en">Temp: Report Interval</name>
+                <description lang="en">Interval for cyclic temperature reporting (seconds). Set to 0 to disable cyclic reports.</description>
+                <access>rw</access>
+            </reg>
+
+            <reg page="0" offset="24" default="2">
+                <name lang="en">Temp: Alarm Threshold MSB</name>
+                <description lang="en">Signed Int16 threshold in 0.1 C (big-endian MSB+LSB). Valid range -400..1250 (-40.0..+125.0 C); out-of-range writes are rejected (read-back echoes current value). E.g. 650 = 65.0 C -&gt; MSB: 0x02, LSB: 0x8A.</description>
+                <access>rw</access>
+            </reg>
+
+            <reg page="0" offset="25" default="138">
+                <name lang="en">Temp: Alarm Threshold LSB</name>
+                <description lang="en">Signed Int16 threshold in 0.1 C (big-endian MSB+LSB). Valid range -400..1250 (-40.0..+125.0 C); out-of-range writes are rejected (read-back echoes current value). E.g. 650 = 65.0 C -&gt; MSB: 0x02, LSB: 0x8A.</description>
+                <access>rw</access>
+            </reg>
+
+            <reg page="0" offset="26" default="20" min="0" max="100">
+                <name lang="en">Temp: Hysteresis</name>
+                <description lang="en">Hysteresis in 0.1 C (Uint8). Valid range 0..100 (0..10.0 C); larger values are rejected (read-back echoes current value). Default 20 = 2.0 degrees Celsius.</description>
+                <access>rw</access>
+            </reg>
+
+            <reg page="0" offset="30" default="0">
+                <name lang="en">Temp: Current Value MSB</name>
+                <description lang="en">Read-Only. Upper byte of the current measured temperature (Signed Int16).</description>
+                <access>r</access>
+            </reg>
+
+            <reg page="0" offset="31" default="0">
+                <name lang="en">Temp: Current Value LSB</name>
+                <description lang="en">Read-Only. Lower byte of the current measured temperature.</description>
+                <access>r</access>
+            </reg>
+
+            
+            <reg page="0" offset="48" default="0"><name lang="en">Color Idle OFF: Red</name><description lang="en">Background color when logical state is OFF.</description><access>rw</access></reg>
+            <reg page="0" offset="49" default="0"><name lang="en">Color Idle OFF: Green</name><access>rw</access></reg>
+            <reg page="0" offset="50" default="255"><name lang="en">Color Idle OFF: Blue</name><access>rw</access></reg>
+
+            <reg page="0" offset="51" default="0"><name lang="en">Color Idle ON: Red</name><description lang="en">Background color when logical state is ON.</description><access>rw</access></reg>
+            <reg page="0" offset="52" default="255"><name lang="en">Color Idle ON: Green</name><access>rw</access></reg>
+            <reg page="0" offset="53" default="0"><name lang="en">Color Idle ON: Blue</name><access>rw</access></reg>
+
+            <reg page="0" offset="54" default="255"><name lang="en">Color Double Ack: Red</name><description lang="en">Pulse color when Double Click is acknowledged.</description><access>rw</access></reg>
+            <reg page="0" offset="55" default="0"><name lang="en">Color Double Ack: Green</name><access>rw</access></reg>
+            <reg page="0" offset="56" default="255"><name lang="en">Color Double Ack: Blue</name><access>rw</access></reg>
+
+            <reg page="0" offset="57" default="255"><name lang="en">Color Triple Ack: Red</name><description lang="en">Pulse color when Triple Click is acknowledged.</description><access>rw</access></reg>
+            <reg page="0" offset="58" default="255"><name lang="en">Color Triple Ack: Green</name><access>rw</access></reg>
+            <reg page="0" offset="59" default="255"><name lang="en">Color Triple Ack: Blue</name><access>rw</access></reg>
+
+            <reg page="0" offset="60" default="255"><name lang="en">Color Long Ack: Red</name><description lang="en">Pulse color when Long Click is acknowledged.</description><access>rw</access></reg>
+            <reg page="0" offset="61" default="0"><name lang="en">Color Long Ack: Green</name><access>rw</access></reg>
+            <reg page="0" offset="62" default="0"><name lang="en">Color Long Ack: Blue</name><access>rw</access></reg>
+
+            <reg page="0" offset="63" default="224"><name lang="en">Color Sys Action: Red</name><description lang="en">Color for internal operations (e.g., Boot, Network Segment Init).</description><access>rw</access></reg>
+            <reg page="0" offset="64" default="255"><name lang="en">Color Sys Action: Green</name><access>rw</access></reg>
+            <reg page="0" offset="65" default="0"><name lang="en">Color Sys Action: Blue</name><access>rw</access></reg>
+
+            <reg page="0" offset="66" default="100"><name lang="en">Color Crit Error: Red</name><description lang="en">Color blinking sequence for hardware errors (e.g., EEPROM fault).</description><access>rw</access></reg>
+            <reg page="0" offset="67" default="65"><name lang="en">Color Crit Error: Green</name><access>rw</access></reg>
+            <reg page="0" offset="68" default="23"><name lang="en">Color Crit Error: Blue</name><access>rw</access></reg>
+
+
+            
+            
+            
+
+            <reg page="1" offset="0" default="19">
+                <name lang="en">Btn 1: Control Flags</name>
+                <description lang="en">Core operational flags for Button 1.</description>
+                <access>rw</access>
+                <bit pos="0" default="1"><name lang="en">Button Enabled</name></bit>
+                <bit pos="1" default="1"><name lang="en">Enable LED Feedback Subscription</name></bit>
+                <bit pos="2" default="0"><name lang="en">Enable Double Click Detection</name></bit>
+                <bit pos="3" default="0"><name lang="en">Enable Triple Click Detection</name></bit>
+                <bit pos="4" default="1"><name lang="en">Enable Long Click Detection</name></bit>
+                <bit pos="5" default="0"><name lang="en">Enable Long Click Periodic Repeat</name></bit>
+            </reg>
+
+            <reg page="1" offset="1" default="0">
+                <name lang="en">Btn 1: Interaction Mode</name>
+                <description lang="en">Defines how the button behaves logically (Toggle, Always Off, or Shutter Control).</description>
+                <access>rw</access>
+                <valuelist>
+                    <item value="0" name="Smart Toggle" />
+                    <item value="1" name="Always OFF" />
+                    <item value="2" name="Shutter Mode" />
+                </valuelist>
+            </reg>
+
+            <reg page="1" offset="2" default="0">
+                <name lang="en">Out 1: Hardware Relay Mode</name>
+                <description lang="en">Defines how the physical relay 1 responds to Button 1 presses.</description>
+                <access>rw</access>
+                <valuelist>
+                    <item value="0" name="Detached (No Action)" />
+                    <item value="1" name="Follow (On while pressed)" />
+                    <item value="2" name="Toggle (Bistable)" />
+                    <item value="3" name="Pulse (Monostable Timer)" />
+                    <item value="4" name="HW Shutter (REL1=UP, REL2=DOWN with Interlock)" />
+                </valuelist>
+            </reg>
+
+            <reg page="1" offset="3" default="10">
+                <name lang="en">Out 1: Relay Pulse Time</name>
+                <description lang="en">Relay pulse duration in x0.1s steps (e.g. 10 = 1.0s). Only used if Mode is Pulse.</description>
+                <access>rw</access>
+            </reg>
+
+            
+            
+            <reg page="1" offset="5" default="6"><name lang="en">Event Click(OFF): Type</name><description lang="en">Action sent on CLASS1.CONTROL</description><access>rw</access><valuelist>
+                <item value="0" name="No Action" /><item value="1" name="Mute" /><item value="3" name="Open" /><item value="4" name="Close" /><item value="5" name="TurnOn" /><item value="6" name="TurnOff" /><item value="7" name="Start" /><item value="8" name="Stop" /><item value="15" name="Activate" /><item value="16" name="Deactivate" /><item value="17" name="TurnAllOff" /><item value="18" name="TurnAllOn" /><item value="20" name="DimLamps" /><item value="29" name="Toggle State" /><item value="30" name="TimedPulseOn" /><item value="31" name="TimedPulseOff" /><item value="34" name="Shutter Up" /><item value="35" name="Shutter Down" /><item value="36" name="Shutter Left" /><item value="37" name="Shutter Right" /><item value="42" name="Lock" /><item value="43" name="Unlock" /><item value="52" name="Increment" /><item value="53" name="Decrement" />
+            </valuelist></reg>
+            <reg page="1" offset="6" default="255"><name lang="en">Event Click(OFF): Target Zone</name><access>rw</access></reg>
+            <reg page="1" offset="7" default="255"><name lang="en">Event Click(OFF): Target SubZone</name><access>rw</access></reg>
+            <reg page="1" offset="8" default="1"><name lang="en">Event Click(OFF): Target Index</name><access>rw</access></reg>
+            <reg page="1" offset="9" default="0"><name lang="en">Event Click(OFF): Argument MSB</name><access>rw</access></reg>
+            <reg page="1" offset="10" default="0"><name lang="en">Event Click(OFF): Argument LSB</name><access>rw</access></reg>
+            <reg page="1" offset="11" default="0"><name lang="en">Event Click(OFF): Dual Info Emission</name><access>rw</access><valuelist>
+                <item value="0" name="Disabled" /><item value="1" name="Generic BUTTON" /><item value="2" name="Specific CLICK" />
+            </valuelist></reg>
+            <reg page="1" offset="12" default="0"><name lang="en">Event Click(OFF): Expected LED Feedback</name><access>rw</access><valuelist>
+                <item value="0" name="None (Instant)" /><item value="3" name="On" /><item value="4" name="Off" /><item value="7" name="Opened" /><item value="8" name="Closed" /><item value="12" name="Pulse" /><item value="24" name="Stopped" /><item value="25" name="Started" /><item value="32" name="Active" /><item value="33" name="Inactive" /><item value="34" name="Busy" /><item value="35" name="Idle" /><item value="40" name="Level Changed" /><item value="59" name="Shutter Up" /><item value="60" name="Shutter Down" /><item value="61" name="Shutter Left" /><item value="62" name="Shutter Right" /><item value="63" name="Shutter End Top" /><item value="64" name="Shutter End Bottom" /><item value="65" name="Shutter End Middle" /><item value="66" name="Shutter End Preset" /><item value="67" name="Shutter End Left" /><item value="68" name="Shutter End Right" /><item value="75" name="Lock" /><item value="76" name="Unlock" /><item value="86" name="Incremented" /><item value="87" name="Decremented" />
+            </valuelist></reg>
+
+            
+            <reg page="1" offset="13" default="5"><name lang="en">Event Click(ON): Type</name><description lang="en">Action sent on CLASS1.CONTROL</description><access>rw</access><valuelist>
+                <item value="0" name="No Action" /><item value="1" name="Mute" /><item value="3" name="Open" /><item value="4" name="Close" /><item value="5" name="TurnOn" /><item value="6" name="TurnOff" /><item value="7" name="Start" /><item value="8" name="Stop" /><item value="15" name="Activate" /><item value="16" name="Deactivate" /><item value="17" name="TurnAllOff" /><item value="18" name="TurnAllOn" /><item value="20" name="DimLamps" /><item value="29" name="Toggle State" /><item value="30" name="TimedPulseOn" /><item value="31" name="TimedPulseOff" /><item value="34" name="Shutter Up" /><item value="35" name="Shutter Down" /><item value="36" name="Shutter Left" /><item value="37" name="Shutter Right" /><item value="42" name="Lock" /><item value="43" name="Unlock" /><item value="52" name="Increment" /><item value="53" name="Decrement" />
+            </valuelist></reg>
+            <reg page="1" offset="14" default="255"><name lang="en">Event Click(ON): Target Zone</name><access>rw</access></reg>
+            <reg page="1" offset="15" default="255"><name lang="en">Event Click(ON): Target SubZone</name><access>rw</access></reg>
+            <reg page="1" offset="16" default="1"><name lang="en">Event Click(ON): Target Index</name><access>rw</access></reg>
+            <reg page="1" offset="17" default="0"><name lang="en">Event Click(ON): Argument MSB</name><access>rw</access></reg>
+            <reg page="1" offset="18" default="0"><name lang="en">Event Click(ON): Argument LSB</name><access>rw</access></reg>
+            <reg page="1" offset="19" default="0"><name lang="en">Event Click(ON): Dual Info Emission</name><access>rw</access><valuelist>
+                <item value="0" name="Disabled" /><item value="1" name="Generic BUTTON" /><item value="2" name="Specific CLICK" />
+            </valuelist></reg>
+            <reg page="1" offset="20" default="0"><name lang="en">Event Click(ON): Expected LED Feedback</name><access>rw</access><valuelist>
+                <item value="0" name="None (Instant)" /><item value="3" name="On" /><item value="4" name="Off" /><item value="7" name="Opened" /><item value="8" name="Closed" /><item value="12" name="Pulse" /><item value="24" name="Stopped" /><item value="25" name="Started" /><item value="32" name="Active" /><item value="33" name="Inactive" /><item value="34" name="Busy" /><item value="35" name="Idle" /><item value="40" name="Level Changed" /><item value="59" name="Shutter Up" /><item value="60" name="Shutter Down" /><item value="61" name="Shutter Left" /><item value="62" name="Shutter Right" /><item value="63" name="Shutter End Top" /><item value="64" name="Shutter End Bottom" /><item value="65" name="Shutter End Middle" /><item value="66" name="Shutter End Preset" /><item value="67" name="Shutter End Left" /><item value="68" name="Shutter End Right" /><item value="75" name="Lock" /><item value="76" name="Unlock" /><item value="86" name="Incremented" /><item value="87" name="Decremented" />
+            </valuelist></reg>
+
+            
+            <reg page="1" offset="21" default="0"><name lang="en">Event Double(OFF): Type</name><description lang="en">Action sent on CLASS1.CONTROL</description><access>rw</access><valuelist>
+                <item value="0" name="No Action" /><item value="1" name="Mute" /><item value="3" name="Open" /><item value="4" name="Close" /><item value="5" name="TurnOn" /><item value="6" name="TurnOff" /><item value="7" name="Start" /><item value="8" name="Stop" /><item value="15" name="Activate" /><item value="16" name="Deactivate" /><item value="17" name="TurnAllOff" /><item value="18" name="TurnAllOn" /><item value="20" name="DimLamps" /><item value="29" name="Toggle State" /><item value="30" name="TimedPulseOn" /><item value="31" name="TimedPulseOff" /><item value="34" name="Shutter Up" /><item value="35" name="Shutter Down" /><item value="36" name="Shutter Left" /><item value="37" name="Shutter Right" /><item value="42" name="Lock" /><item value="43" name="Unlock" /><item value="52" name="Increment" /><item value="53" name="Decrement" />
+            </valuelist></reg>
+            <reg page="1" offset="22" default="0"><name lang="en">Event Double(OFF): Target Zone</name><access>rw</access></reg>
+            <reg page="1" offset="23" default="0"><name lang="en">Event Double(OFF): Target SubZone</name><access>rw</access></reg>
+            <reg page="1" offset="24" default="0"><name lang="en">Event Double(OFF): Target Index</name><access>rw</access></reg>
+            <reg page="1" offset="25" default="0"><name lang="en">Event Double(OFF): Argument MSB</name><access>rw</access></reg>
+            <reg page="1" offset="26" default="0"><name lang="en">Event Double(OFF): Argument LSB</name><access>rw</access></reg>
+            <reg page="1" offset="27" default="0"><name lang="en">Event Double(OFF): Dual Info Emission</name><access>rw</access><valuelist>
+                <item value="0" name="Disabled" /><item value="1" name="Generic BUTTON" /><item value="2" name="Specific CLICK" />
+            </valuelist></reg>
+            <reg page="1" offset="28" default="0"><name lang="en">Event Double(OFF): Expected LED Feedback</name><access>rw</access><valuelist>
+                <item value="0" name="None (Instant)" /><item value="3" name="On" /><item value="4" name="Off" /><item value="7" name="Opened" /><item value="8" name="Closed" /><item value="12" name="Pulse" /><item value="24" name="Stopped" /><item value="25" name="Started" /><item value="32" name="Active" /><item value="33" name="Inactive" /><item value="34" name="Busy" /><item value="35" name="Idle" /><item value="40" name="Level Changed" /><item value="59" name="Shutter Up" /><item value="60" name="Shutter Down" /><item value="61" name="Shutter Left" /><item value="62" name="Shutter Right" /><item value="63" name="Shutter End Top" /><item value="64" name="Shutter End Bottom" /><item value="65" name="Shutter End Middle" /><item value="66" name="Shutter End Preset" /><item value="67" name="Shutter End Left" /><item value="68" name="Shutter End Right" /><item value="75" name="Lock" /><item value="76" name="Unlock" /><item value="86" name="Incremented" /><item value="87" name="Decremented" />
+            </valuelist></reg>
+
+            
+            <reg page="1" offset="29" default="0"><name lang="en">Event Double(ON): Type</name><description lang="en">Action sent on CLASS1.CONTROL</description><access>rw</access><valuelist>
+                <item value="0" name="No Action" /><item value="1" name="Mute" /><item value="3" name="Open" /><item value="4" name="Close" /><item value="5" name="TurnOn" /><item value="6" name="TurnOff" /><item value="7" name="Start" /><item value="8" name="Stop" /><item value="15" name="Activate" /><item value="16" name="Deactivate" /><item value="17" name="TurnAllOff" /><item value="18" name="TurnAllOn" /><item value="20" name="DimLamps" /><item value="29" name="Toggle State" /><item value="30" name="TimedPulseOn" /><item value="31" name="TimedPulseOff" /><item value="34" name="Shutter Up" /><item value="35" name="Shutter Down" /><item value="36" name="Shutter Left" /><item value="37" name="Shutter Right" /><item value="42" name="Lock" /><item value="43" name="Unlock" /><item value="52" name="Increment" /><item value="53" name="Decrement" />
+            </valuelist></reg>
+            <reg page="1" offset="30" default="0"><name lang="en">Event Double(ON): Target Zone</name><access>rw</access></reg>
+            <reg page="1" offset="31" default="0"><name lang="en">Event Double(ON): Target SubZone</name><access>rw</access></reg>
+            <reg page="1" offset="32" default="0"><name lang="en">Event Double(ON): Target Index</name><access>rw</access></reg>
+            <reg page="1" offset="33" default="0"><name lang="en">Event Double(ON): Argument MSB</name><access>rw</access></reg>
+            <reg page="1" offset="34" default="0"><name lang="en">Event Double(ON): Argument LSB</name><access>rw</access></reg>
+            <reg page="1" offset="35" default="0"><name lang="en">Event Double(ON): Dual Info Emission</name><access>rw</access><valuelist>
+                <item value="0" name="Disabled" /><item value="1" name="Generic BUTTON" /><item value="2" name="Specific CLICK" />
+            </valuelist></reg>
+            <reg page="1" offset="36" default="0"><name lang="en">Event Double(ON): Expected LED Feedback</name><access>rw</access><valuelist>
+                <item value="0" name="None (Instant)" /><item value="3" name="On" /><item value="4" name="Off" /><item value="7" name="Opened" /><item value="8" name="Closed" /><item value="12" name="Pulse" /><item value="24" name="Stopped" /><item value="25" name="Started" /><item value="32" name="Active" /><item value="33" name="Inactive" /><item value="34" name="Busy" /><item value="35" name="Idle" /><item value="40" name="Level Changed" /><item value="59" name="Shutter Up" /><item value="60" name="Shutter Down" /><item value="61" name="Shutter Left" /><item value="62" name="Shutter Right" /><item value="63" name="Shutter End Top" /><item value="64" name="Shutter End Bottom" /><item value="65" name="Shutter End Middle" /><item value="66" name="Shutter End Preset" /><item value="67" name="Shutter End Left" /><item value="68" name="Shutter End Right" /><item value="75" name="Lock" /><item value="76" name="Unlock" /><item value="86" name="Incremented" /><item value="87" name="Decremented" />
+            </valuelist></reg>
+
+            
+            <reg page="1" offset="37" default="0"><name lang="en">Event Triple(OFF): Type</name><description lang="en">Action sent on CLASS1.CONTROL</description><access>rw</access><valuelist>
+                <item value="0" name="No Action" /><item value="1" name="Mute" /><item value="3" name="Open" /><item value="4" name="Close" /><item value="5" name="TurnOn" /><item value="6" name="TurnOff" /><item value="7" name="Start" /><item value="8" name="Stop" /><item value="15" name="Activate" /><item value="16" name="Deactivate" /><item value="17" name="TurnAllOff" /><item value="18" name="TurnAllOn" /><item value="20" name="DimLamps" /><item value="29" name="Toggle State" /><item value="30" name="TimedPulseOn" /><item value="31" name="TimedPulseOff" /><item value="34" name="Shutter Up" /><item value="35" name="Shutter Down" /><item value="36" name="Shutter Left" /><item value="37" name="Shutter Right" /><item value="42" name="Lock" /><item value="43" name="Unlock" /><item value="52" name="Increment" /><item value="53" name="Decrement" />
+            </valuelist></reg>
+            <reg page="1" offset="38" default="0"><name lang="en">Event Triple(OFF): Target Zone</name><access>rw</access></reg>
+            <reg page="1" offset="39" default="0"><name lang="en">Event Triple(OFF): Target SubZone</name><access>rw</access></reg>
+            <reg page="1" offset="40" default="0"><name lang="en">Event Triple(OFF): Target Index</name><access>rw</access></reg>
+            <reg page="1" offset="41" default="0"><name lang="en">Event Triple(OFF): Argument MSB</name><access>rw</access></reg>
+            <reg page="1" offset="42" default="0"><name lang="en">Event Triple(OFF): Argument LSB</name><access>rw</access></reg>
+            <reg page="1" offset="43" default="0"><name lang="en">Event Triple(OFF): Dual Info Emission</name><access>rw</access><valuelist>
+                <item value="0" name="Disabled" /><item value="1" name="Generic BUTTON" /><item value="2" name="Specific CLICK" />
+            </valuelist></reg>
+            <reg page="1" offset="44" default="0"><name lang="en">Event Triple(OFF): Expected LED Feedback</name><access>rw</access><valuelist>
+                <item value="0" name="None (Instant)" /><item value="3" name="On" /><item value="4" name="Off" /><item value="7" name="Opened" /><item value="8" name="Closed" /><item value="12" name="Pulse" /><item value="24" name="Stopped" /><item value="25" name="Started" /><item value="32" name="Active" /><item value="33" name="Inactive" /><item value="34" name="Busy" /><item value="35" name="Idle" /><item value="40" name="Level Changed" /><item value="59" name="Shutter Up" /><item value="60" name="Shutter Down" /><item value="61" name="Shutter Left" /><item value="62" name="Shutter Right" /><item value="63" name="Shutter End Top" /><item value="64" name="Shutter End Bottom" /><item value="65" name="Shutter End Middle" /><item value="66" name="Shutter End Preset" /><item value="67" name="Shutter End Left" /><item value="68" name="Shutter End Right" /><item value="75" name="Lock" /><item value="76" name="Unlock" /><item value="86" name="Incremented" /><item value="87" name="Decremented" />
+            </valuelist></reg>
+
+            
+            <reg page="1" offset="45" default="0"><name lang="en">Event Triple(ON): Type</name><description lang="en">Action sent on CLASS1.CONTROL</description><access>rw</access><valuelist>
+                <item value="0" name="No Action" /><item value="1" name="Mute" /><item value="3" name="Open" /><item value="4" name="Close" /><item value="5" name="TurnOn" /><item value="6" name="TurnOff" /><item value="7" name="Start" /><item value="8" name="Stop" /><item value="15" name="Activate" /><item value="16" name="Deactivate" /><item value="17" name="TurnAllOff" /><item value="18" name="TurnAllOn" /><item value="20" name="DimLamps" /><item value="29" name="Toggle State" /><item value="30" name="TimedPulseOn" /><item value="31" name="TimedPulseOff" /><item value="34" name="Shutter Up" /><item value="35" name="Shutter Down" /><item value="36" name="Shutter Left" /><item value="37" name="Shutter Right" /><item value="42" name="Lock" /><item value="43" name="Unlock" /><item value="52" name="Increment" /><item value="53" name="Decrement" />
+            </valuelist></reg>
+            <reg page="1" offset="46" default="0"><name lang="en">Event Triple(ON): Target Zone</name><access>rw</access></reg>
+            <reg page="1" offset="47" default="0"><name lang="en">Event Triple(ON): Target SubZone</name><access>rw</access></reg>
+            <reg page="1" offset="48" default="0"><name lang="en">Event Triple(ON): Target Index</name><access>rw</access></reg>
+            <reg page="1" offset="49" default="0"><name lang="en">Event Triple(ON): Argument MSB</name><access>rw</access></reg>
+            <reg page="1" offset="50" default="0"><name lang="en">Event Triple(ON): Argument LSB</name><access>rw</access></reg>
+            <reg page="1" offset="51" default="0"><name lang="en">Event Triple(ON): Dual Info Emission</name><access>rw</access><valuelist>
+                <item value="0" name="Disabled" /><item value="1" name="Generic BUTTON" /><item value="2" name="Specific CLICK" />
+            </valuelist></reg>
+            <reg page="1" offset="52" default="0"><name lang="en">Event Triple(ON): Expected LED Feedback</name><access>rw</access><valuelist>
+                <item value="0" name="None (Instant)" /><item value="3" name="On" /><item value="4" name="Off" /><item value="7" name="Opened" /><item value="8" name="Closed" /><item value="12" name="Pulse" /><item value="24" name="Stopped" /><item value="25" name="Started" /><item value="32" name="Active" /><item value="33" name="Inactive" /><item value="34" name="Busy" /><item value="35" name="Idle" /><item value="40" name="Level Changed" /><item value="59" name="Shutter Up" /><item value="60" name="Shutter Down" /><item value="61" name="Shutter Left" /><item value="62" name="Shutter Right" /><item value="63" name="Shutter End Top" /><item value="64" name="Shutter End Bottom" /><item value="65" name="Shutter End Middle" /><item value="66" name="Shutter End Preset" /><item value="67" name="Shutter End Left" /><item value="68" name="Shutter End Right" /><item value="75" name="Lock" /><item value="76" name="Unlock" /><item value="86" name="Incremented" /><item value="87" name="Decremented" />
+            </valuelist></reg>
+
+            
+            <reg page="1" offset="53" default="0"><name lang="en">Event Long(OFF): Type</name><description lang="en">Action sent on CLASS1.CONTROL</description><access>rw</access><valuelist>
+                <item value="0" name="No Action" /><item value="1" name="Mute" /><item value="3" name="Open" /><item value="4" name="Close" /><item value="5" name="TurnOn" /><item value="6" name="TurnOff" /><item value="7" name="Start" /><item value="8" name="Stop" /><item value="15" name="Activate" /><item value="16" name="Deactivate" /><item value="17" name="TurnAllOff" /><item value="18" name="TurnAllOn" /><item value="20" name="DimLamps" /><item value="29" name="Toggle State" /><item value="30" name="TimedPulseOn" /><item value="31" name="TimedPulseOff" /><item value="34" name="Shutter Up" /><item value="35" name="Shutter Down" /><item value="36" name="Shutter Left" /><item value="37" name="Shutter Right" /><item value="42" name="Lock" /><item value="43" name="Unlock" /><item value="52" name="Increment" /><item value="53" name="Decrement" />
+            </valuelist></reg>
+            <reg page="1" offset="54" default="0"><name lang="en">Event Long(OFF): Target Zone</name><access>rw</access></reg>
+            <reg page="1" offset="55" default="0"><name lang="en">Event Long(OFF): Target SubZone</name><access>rw</access></reg>
+            <reg page="1" offset="56" default="0"><name lang="en">Event Long(OFF): Target Index</name><access>rw</access></reg>
+            <reg page="1" offset="57" default="0"><name lang="en">Event Long(OFF): Argument MSB</name><access>rw</access></reg>
+            <reg page="1" offset="58" default="0"><name lang="en">Event Long(OFF): Argument LSB</name><access>rw</access></reg>
+            <reg page="1" offset="59" default="0"><name lang="en">Event Long(OFF): Dual Info Emission</name><access>rw</access><valuelist>
+                <item value="0" name="Disabled" /><item value="1" name="Generic BUTTON" /><item value="2" name="Specific CLICK" />
+            </valuelist></reg>
+            <reg page="1" offset="60" default="0"><name lang="en">Event Long(OFF): Expected LED Feedback</name><access>rw</access><valuelist>
+                <item value="0" name="None (Instant)" /><item value="3" name="On" /><item value="4" name="Off" /><item value="7" name="Opened" /><item value="8" name="Closed" /><item value="12" name="Pulse" /><item value="24" name="Stopped" /><item value="25" name="Started" /><item value="32" name="Active" /><item value="33" name="Inactive" /><item value="34" name="Busy" /><item value="35" name="Idle" /><item value="40" name="Level Changed" /><item value="59" name="Shutter Up" /><item value="60" name="Shutter Down" /><item value="61" name="Shutter Left" /><item value="62" name="Shutter Right" /><item value="63" name="Shutter End Top" /><item value="64" name="Shutter End Bottom" /><item value="65" name="Shutter End Middle" /><item value="66" name="Shutter End Preset" /><item value="67" name="Shutter End Left" /><item value="68" name="Shutter End Right" /><item value="75" name="Lock" /><item value="76" name="Unlock" /><item value="86" name="Incremented" /><item value="87" name="Decremented" />
+            </valuelist></reg>
+
+            
+            <reg page="1" offset="61" default="0"><name lang="en">Event Long(ON): Type</name><description lang="en">Action sent on CLASS1.CONTROL</description><access>rw</access><valuelist>
+                <item value="0" name="No Action" /><item value="1" name="Mute" /><item value="3" name="Open" /><item value="4" name="Close" /><item value="5" name="TurnOn" /><item value="6" name="TurnOff" /><item value="7" name="Start" /><item value="8" name="Stop" /><item value="15" name="Activate" /><item value="16" name="Deactivate" /><item value="17" name="TurnAllOff" /><item value="18" name="TurnAllOn" /><item value="20" name="DimLamps" /><item value="29" name="Toggle State" /><item value="30" name="TimedPulseOn" /><item value="31" name="TimedPulseOff" /><item value="34" name="Shutter Up" /><item value="35" name="Shutter Down" /><item value="36" name="Shutter Left" /><item value="37" name="Shutter Right" /><item value="42" name="Lock" /><item value="43" name="Unlock" /><item value="52" name="Increment" /><item value="53" name="Decrement" />
+            </valuelist></reg>
+            <reg page="1" offset="62" default="0"><name lang="en">Event Long(ON): Target Zone</name><access>rw</access></reg>
+            <reg page="1" offset="63" default="0"><name lang="en">Event Long(ON): Target SubZone</name><access>rw</access></reg>
+            <reg page="1" offset="64" default="0"><name lang="en">Event Long(ON): Target Index</name><access>rw</access></reg>
+            <reg page="1" offset="65" default="0"><name lang="en">Event Long(ON): Argument MSB</name><access>rw</access></reg>
+            <reg page="1" offset="66" default="0"><name lang="en">Event Long(ON): Argument LSB</name><access>rw</access></reg>
+            <reg page="1" offset="67" default="0"><name lang="en">Event Long(ON): Dual Info Emission</name><access>rw</access><valuelist>
+                <item value="0" name="Disabled" /><item value="1" name="Generic BUTTON" /><item value="2" name="Specific CLICK" />
+            </valuelist></reg>
+            <reg page="1" offset="68" default="0"><name lang="en">Event Long(ON): Expected LED Feedback</name><access>rw</access><valuelist>
+                <item value="0" name="None (Instant)" /><item value="3" name="On" /><item value="4" name="Off" /><item value="7" name="Opened" /><item value="8" name="Closed" /><item value="12" name="Pulse" /><item value="24" name="Stopped" /><item value="25" name="Started" /><item value="32" name="Active" /><item value="33" name="Inactive" /><item value="34" name="Busy" /><item value="35" name="Idle" /><item value="40" name="Level Changed" /><item value="59" name="Shutter Up" /><item value="60" name="Shutter Down" /><item value="61" name="Shutter Left" /><item value="62" name="Shutter Right" /><item value="63" name="Shutter End Top" /><item value="64" name="Shutter End Bottom" /><item value="65" name="Shutter End Middle" /><item value="66" name="Shutter End Preset" /><item value="67" name="Shutter End Left" /><item value="68" name="Shutter End Right" /><item value="75" name="Lock" /><item value="76" name="Unlock" /><item value="86" name="Incremented" /><item value="87" name="Decremented" />
+            </valuelist></reg>
+
+
+            
+            
+            
+
+            <reg page="2" offset="0" default="19">
+                <name lang="en">Btn 2: Control Flags</name>
+                <description lang="en">Core operational flags for Button 2.</description>
+                <access>rw</access>
+                <bit pos="0" default="1"><name lang="en">Button Enabled</name></bit>
+                <bit pos="1" default="1"><name lang="en">Enable LED Feedback Subscription</name></bit>
+                <bit pos="2" default="0"><name lang="en">Enable Double Click Detection</name></bit>
+                <bit pos="3" default="0"><name lang="en">Enable Triple Click Detection</name></bit>
+                <bit pos="4" default="1"><name lang="en">Enable Long Click Detection</name></bit>
+                <bit pos="5" default="0"><name lang="en">Enable Long Click Periodic Repeat</name></bit>
+            </reg>
+
+            <reg page="2" offset="1" default="0">
+                <name lang="en">Btn 2: Interaction Mode</name>
+                <description lang="en">Defines how the button behaves logically (Toggle, Always Off, or Shutter Control).</description>
+                <access>rw</access>
+                <valuelist>
+                    <item value="0" name="Smart Toggle" />
+                    <item value="1" name="Always OFF" />
+                    <item value="2" name="Shutter Mode" />
+                </valuelist>
+            </reg>
+
+            <reg page="2" offset="2" default="0">
+                <name lang="en">Out 2: Hardware Relay Mode</name>
+                <description lang="en">Defines how the physical relay 2 responds to Button 2 presses.</description>
+                <access>rw</access>
+                <valuelist>
+                    <item value="0" name="Detached (No Action)" />
+                    <item value="1" name="Follow (On while pressed)" />
+                    <item value="2" name="Toggle (Bistable)" />
+                    <item value="3" name="Pulse (Monostable Timer)" />
+                    <item value="4" name="HW Shutter (REL1=UP, REL2=DOWN with Interlock)" />
+                </valuelist>
+            </reg>
+
+            <reg page="2" offset="3" default="10">
+                <name lang="en">Out 2: Relay Pulse Time</name>
+                <description lang="en">Relay pulse duration in x0.1s steps (e.g. 10 = 1.0s). Only used if Mode is Pulse.</description>
+                <access>rw</access>
+            </reg>
+
+            
+            
+            <reg page="2" offset="5" default="6"><name lang="en">Event Click(OFF): Type</name><description lang="en">Action sent on CLASS1.CONTROL</description><access>rw</access><valuelist>
+                <item value="0" name="No Action" /><item value="1" name="Mute" /><item value="3" name="Open" /><item value="4" name="Close" /><item value="5" name="TurnOn" /><item value="6" name="TurnOff" /><item value="7" name="Start" /><item value="8" name="Stop" /><item value="15" name="Activate" /><item value="16" name="Deactivate" /><item value="17" name="TurnAllOff" /><item value="18" name="TurnAllOn" /><item value="20" name="DimLamps" /><item value="29" name="Toggle State" /><item value="30" name="TimedPulseOn" /><item value="31" name="TimedPulseOff" /><item value="34" name="Shutter Up" /><item value="35" name="Shutter Down" /><item value="36" name="Shutter Left" /><item value="37" name="Shutter Right" /><item value="42" name="Lock" /><item value="43" name="Unlock" /><item value="52" name="Increment" /><item value="53" name="Decrement" />
+            </valuelist></reg>
+            <reg page="2" offset="6" default="255"><name lang="en">Event Click(OFF): Target Zone</name><access>rw</access></reg>
+            <reg page="2" offset="7" default="255"><name lang="en">Event Click(OFF): Target SubZone</name><access>rw</access></reg>
+            <reg page="2" offset="8" default="2"><name lang="en">Event Click(OFF): Target Index</name><access>rw</access></reg>
+            <reg page="2" offset="9" default="0"><name lang="en">Event Click(OFF): Argument MSB</name><access>rw</access></reg>
+            <reg page="2" offset="10" default="0"><name lang="en">Event Click(OFF): Argument LSB</name><access>rw</access></reg>
+            <reg page="2" offset="11" default="0"><name lang="en">Event Click(OFF): Dual Info Emission</name><access>rw</access><valuelist>
+                <item value="0" name="Disabled" /><item value="1" name="Generic BUTTON" /><item value="2" name="Specific CLICK" />
+            </valuelist></reg>
+            <reg page="2" offset="12" default="0"><name lang="en">Event Click(OFF): Expected LED Feedback</name><access>rw</access><valuelist>
+                <item value="0" name="None (Instant)" /><item value="3" name="On" /><item value="4" name="Off" /><item value="7" name="Opened" /><item value="8" name="Closed" /><item value="12" name="Pulse" /><item value="24" name="Stopped" /><item value="25" name="Started" /><item value="32" name="Active" /><item value="33" name="Inactive" /><item value="34" name="Busy" /><item value="35" name="Idle" /><item value="40" name="Level Changed" /><item value="59" name="Shutter Up" /><item value="60" name="Shutter Down" /><item value="61" name="Shutter Left" /><item value="62" name="Shutter Right" /><item value="63" name="Shutter End Top" /><item value="64" name="Shutter End Bottom" /><item value="65" name="Shutter End Middle" /><item value="66" name="Shutter End Preset" /><item value="67" name="Shutter End Left" /><item value="68" name="Shutter End Right" /><item value="75" name="Lock" /><item value="76" name="Unlock" /><item value="86" name="Incremented" /><item value="87" name="Decremented" />
+            </valuelist></reg>
+
+            
+            <reg page="2" offset="13" default="5"><name lang="en">Event Click(ON): Type</name><description lang="en">Action sent on CLASS1.CONTROL</description><access>rw</access><valuelist>
+                <item value="0" name="No Action" /><item value="1" name="Mute" /><item value="3" name="Open" /><item value="4" name="Close" /><item value="5" name="TurnOn" /><item value="6" name="TurnOff" /><item value="7" name="Start" /><item value="8" name="Stop" /><item value="15" name="Activate" /><item value="16" name="Deactivate" /><item value="17" name="TurnAllOff" /><item value="18" name="TurnAllOn" /><item value="20" name="DimLamps" /><item value="29" name="Toggle State" /><item value="30" name="TimedPulseOn" /><item value="31" name="TimedPulseOff" /><item value="34" name="Shutter Up" /><item value="35" name="Shutter Down" /><item value="36" name="Shutter Left" /><item value="37" name="Shutter Right" /><item value="42" name="Lock" /><item value="43" name="Unlock" /><item value="52" name="Increment" /><item value="53" name="Decrement" />
+            </valuelist></reg>
+            <reg page="2" offset="14" default="255"><name lang="en">Event Click(ON): Target Zone</name><access>rw</access></reg>
+            <reg page="2" offset="15" default="255"><name lang="en">Event Click(ON): Target SubZone</name><access>rw</access></reg>
+            <reg page="2" offset="16" default="2"><name lang="en">Event Click(ON): Target Index</name><access>rw</access></reg>
+            <reg page="2" offset="17" default="0"><name lang="en">Event Click(ON): Argument MSB</name><access>rw</access></reg>
+            <reg page="2" offset="18" default="0"><name lang="en">Event Click(ON): Argument LSB</name><access>rw</access></reg>
+            <reg page="2" offset="19" default="0"><name lang="en">Event Click(ON): Dual Info Emission</name><access>rw</access><valuelist>
+                <item value="0" name="Disabled" /><item value="1" name="Generic BUTTON" /><item value="2" name="Specific CLICK" />
+            </valuelist></reg>
+            <reg page="2" offset="20" default="0"><name lang="en">Event Click(ON): Expected LED Feedback</name><access>rw</access><valuelist>
+                <item value="0" name="None (Instant)" /><item value="3" name="On" /><item value="4" name="Off" /><item value="7" name="Opened" /><item value="8" name="Closed" /><item value="12" name="Pulse" /><item value="24" name="Stopped" /><item value="25" name="Started" /><item value="32" name="Active" /><item value="33" name="Inactive" /><item value="34" name="Busy" /><item value="35" name="Idle" /><item value="40" name="Level Changed" /><item value="59" name="Shutter Up" /><item value="60" name="Shutter Down" /><item value="61" name="Shutter Left" /><item value="62" name="Shutter Right" /><item value="63" name="Shutter End Top" /><item value="64" name="Shutter End Bottom" /><item value="65" name="Shutter End Middle" /><item value="66" name="Shutter End Preset" /><item value="67" name="Shutter End Left" /><item value="68" name="Shutter End Right" /><item value="75" name="Lock" /><item value="76" name="Unlock" /><item value="86" name="Incremented" /><item value="87" name="Decremented" />
+            </valuelist></reg>
+
+            
+            <reg page="2" offset="21" default="0"><name lang="en">Event Double(OFF): Type</name><description lang="en">Action sent on CLASS1.CONTROL</description><access>rw</access><valuelist>
+                <item value="0" name="No Action" /><item value="1" name="Mute" /><item value="3" name="Open" /><item value="4" name="Close" /><item value="5" name="TurnOn" /><item value="6" name="TurnOff" /><item value="7" name="Start" /><item value="8" name="Stop" /><item value="15" name="Activate" /><item value="16" name="Deactivate" /><item value="17" name="TurnAllOff" /><item value="18" name="TurnAllOn" /><item value="20" name="DimLamps" /><item value="29" name="Toggle State" /><item value="30" name="TimedPulseOn" /><item value="31" name="TimedPulseOff" /><item value="34" name="Shutter Up" /><item value="35" name="Shutter Down" /><item value="36" name="Shutter Left" /><item value="37" name="Shutter Right" /><item value="42" name="Lock" /><item value="43" name="Unlock" /><item value="52" name="Increment" /><item value="53" name="Decrement" />
+            </valuelist></reg>
+            <reg page="2" offset="22" default="0"><name lang="en">Event Double(OFF): Target Zone</name><access>rw</access></reg>
+            <reg page="2" offset="23" default="0"><name lang="en">Event Double(OFF): Target SubZone</name><access>rw</access></reg>
+            <reg page="2" offset="24" default="0"><name lang="en">Event Double(OFF): Target Index</name><access>rw</access></reg>
+            <reg page="2" offset="25" default="0"><name lang="en">Event Double(OFF): Argument MSB</name><access>rw</access></reg>
+            <reg page="2" offset="26" default="0"><name lang="en">Event Double(OFF): Argument LSB</name><access>rw</access></reg>
+            <reg page="2" offset="27" default="0"><name lang="en">Event Double(OFF): Dual Info Emission</name><access>rw</access><valuelist>
+                <item value="0" name="Disabled" /><item value="1" name="Generic BUTTON" /><item value="2" name="Specific CLICK" />
+            </valuelist></reg>
+            <reg page="2" offset="28" default="0"><name lang="en">Event Double(OFF): Expected LED Feedback</name><access>rw</access><valuelist>
+                <item value="0" name="None (Instant)" /><item value="3" name="On" /><item value="4" name="Off" /><item value="7" name="Opened" /><item value="8" name="Closed" /><item value="12" name="Pulse" /><item value="24" name="Stopped" /><item value="25" name="Started" /><item value="32" name="Active" /><item value="33" name="Inactive" /><item value="34" name="Busy" /><item value="35" name="Idle" /><item value="40" name="Level Changed" /><item value="59" name="Shutter Up" /><item value="60" name="Shutter Down" /><item value="61" name="Shutter Left" /><item value="62" name="Shutter Right" /><item value="63" name="Shutter End Top" /><item value="64" name="Shutter End Bottom" /><item value="65" name="Shutter End Middle" /><item value="66" name="Shutter End Preset" /><item value="67" name="Shutter End Left" /><item value="68" name="Shutter End Right" /><item value="75" name="Lock" /><item value="76" name="Unlock" /><item value="86" name="Incremented" /><item value="87" name="Decremented" />
+            </valuelist></reg>
+
+            
+            <reg page="2" offset="29" default="0"><name lang="en">Event Double(ON): Type</name><description lang="en">Action sent on CLASS1.CONTROL</description><access>rw</access><valuelist>
+                <item value="0" name="No Action" /><item value="1" name="Mute" /><item value="3" name="Open" /><item value="4" name="Close" /><item value="5" name="TurnOn" /><item value="6" name="TurnOff" /><item value="7" name="Start" /><item value="8" name="Stop" /><item value="15" name="Activate" /><item value="16" name="Deactivate" /><item value="17" name="TurnAllOff" /><item value="18" name="TurnAllOn" /><item value="20" name="DimLamps" /><item value="29" name="Toggle State" /><item value="30" name="TimedPulseOn" /><item value="31" name="TimedPulseOff" /><item value="34" name="Shutter Up" /><item value="35" name="Shutter Down" /><item value="36" name="Shutter Left" /><item value="37" name="Shutter Right" /><item value="42" name="Lock" /><item value="43" name="Unlock" /><item value="52" name="Increment" /><item value="53" name="Decrement" />
+            </valuelist></reg>
+            <reg page="2" offset="30" default="0"><name lang="en">Event Double(ON): Target Zone</name><access>rw</access></reg>
+            <reg page="2" offset="31" default="0"><name lang="en">Event Double(ON): Target SubZone</name><access>rw</access></reg>
+            <reg page="2" offset="32" default="0"><name lang="en">Event Double(ON): Target Index</name><access>rw</access></reg>
+            <reg page="2" offset="33" default="0"><name lang="en">Event Double(ON): Argument MSB</name><access>rw</access></reg>
+            <reg page="2" offset="34" default="0"><name lang="en">Event Double(ON): Argument LSB</name><access>rw</access></reg>
+            <reg page="2" offset="35" default="0"><name lang="en">Event Double(ON): Dual Info Emission</name><access>rw</access><valuelist>
+                <item value="0" name="Disabled" /><item value="1" name="Generic BUTTON" /><item value="2" name="Specific CLICK" />
+            </valuelist></reg>
+            <reg page="2" offset="36" default="0"><name lang="en">Event Double(ON): Expected LED Feedback</name><access>rw</access><valuelist>
+                <item value="0" name="None (Instant)" /><item value="3" name="On" /><item value="4" name="Off" /><item value="7" name="Opened" /><item value="8" name="Closed" /><item value="12" name="Pulse" /><item value="24" name="Stopped" /><item value="25" name="Started" /><item value="32" name="Active" /><item value="33" name="Inactive" /><item value="34" name="Busy" /><item value="35" name="Idle" /><item value="40" name="Level Changed" /><item value="59" name="Shutter Up" /><item value="60" name="Shutter Down" /><item value="61" name="Shutter Left" /><item value="62" name="Shutter Right" /><item value="63" name="Shutter End Top" /><item value="64" name="Shutter End Bottom" /><item value="65" name="Shutter End Middle" /><item value="66" name="Shutter End Preset" /><item value="67" name="Shutter End Left" /><item value="68" name="Shutter End Right" /><item value="75" name="Lock" /><item value="76" name="Unlock" /><item value="86" name="Incremented" /><item value="87" name="Decremented" />
+            </valuelist></reg>
+
+            
+            <reg page="2" offset="37" default="0"><name lang="en">Event Triple(OFF): Type</name><description lang="en">Action sent on CLASS1.CONTROL</description><access>rw</access><valuelist>
+                <item value="0" name="No Action" /><item value="1" name="Mute" /><item value="3" name="Open" /><item value="4" name="Close" /><item value="5" name="TurnOn" /><item value="6" name="TurnOff" /><item value="7" name="Start" /><item value="8" name="Stop" /><item value="15" name="Activate" /><item value="16" name="Deactivate" /><item value="17" name="TurnAllOff" /><item value="18" name="TurnAllOn" /><item value="20" name="DimLamps" /><item value="29" name="Toggle State" /><item value="30" name="TimedPulseOn" /><item value="31" name="TimedPulseOff" /><item value="34" name="Shutter Up" /><item value="35" name="Shutter Down" /><item value="36" name="Shutter Left" /><item value="37" name="Shutter Right" /><item value="42" name="Lock" /><item value="43" name="Unlock" /><item value="52" name="Increment" /><item value="53" name="Decrement" />
+            </valuelist></reg>
+            <reg page="2" offset="38" default="0"><name lang="en">Event Triple(OFF): Target Zone</name><access>rw</access></reg>
+            <reg page="2" offset="39" default="0"><name lang="en">Event Triple(OFF): Target SubZone</name><access>rw</access></reg>
+            <reg page="2" offset="40" default="0"><name lang="en">Event Triple(OFF): Target Index</name><access>rw</access></reg>
+            <reg page="2" offset="41" default="0"><name lang="en">Event Triple(OFF): Argument MSB</name><access>rw</access></reg>
+            <reg page="2" offset="42" default="0"><name lang="en">Event Triple(OFF): Argument LSB</name><access>rw</access></reg>
+            <reg page="2" offset="43" default="0"><name lang="en">Event Triple(OFF): Dual Info Emission</name><access>rw</access><valuelist>
+                <item value="0" name="Disabled" /><item value="1" name="Generic BUTTON" /><item value="2" name="Specific CLICK" />
+            </valuelist></reg>
+            <reg page="2" offset="44" default="0"><name lang="en">Event Triple(OFF): Expected LED Feedback</name><access>rw</access><valuelist>
+                <item value="0" name="None (Instant)" /><item value="3" name="On" /><item value="4" name="Off" /><item value="7" name="Opened" /><item value="8" name="Closed" /><item value="12" name="Pulse" /><item value="24" name="Stopped" /><item value="25" name="Started" /><item value="32" name="Active" /><item value="33" name="Inactive" /><item value="34" name="Busy" /><item value="35" name="Idle" /><item value="40" name="Level Changed" /><item value="59" name="Shutter Up" /><item value="60" name="Shutter Down" /><item value="61" name="Shutter Left" /><item value="62" name="Shutter Right" /><item value="63" name="Shutter End Top" /><item value="64" name="Shutter End Bottom" /><item value="65" name="Shutter End Middle" /><item value="66" name="Shutter End Preset" /><item value="67" name="Shutter End Left" /><item value="68" name="Shutter End Right" /><item value="75" name="Lock" /><item value="76" name="Unlock" /><item value="86" name="Incremented" /><item value="87" name="Decremented" />
+            </valuelist></reg>
+
+            
+            <reg page="2" offset="45" default="0"><name lang="en">Event Triple(ON): Type</name><description lang="en">Action sent on CLASS1.CONTROL</description><access>rw</access><valuelist>
+                <item value="0" name="No Action" /><item value="1" name="Mute" /><item value="3" name="Open" /><item value="4" name="Close" /><item value="5" name="TurnOn" /><item value="6" name="TurnOff" /><item value="7" name="Start" /><item value="8" name="Stop" /><item value="15" name="Activate" /><item value="16" name="Deactivate" /><item value="17" name="TurnAllOff" /><item value="18" name="TurnAllOn" /><item value="20" name="DimLamps" /><item value="29" name="Toggle State" /><item value="30" name="TimedPulseOn" /><item value="31" name="TimedPulseOff" /><item value="34" name="Shutter Up" /><item value="35" name="Shutter Down" /><item value="36" name="Shutter Left" /><item value="37" name="Shutter Right" /><item value="42" name="Lock" /><item value="43" name="Unlock" /><item value="52" name="Increment" /><item value="53" name="Decrement" />
+            </valuelist></reg>
+            <reg page="2" offset="46" default="0"><name lang="en">Event Triple(ON): Target Zone</name><access>rw</access></reg>
+            <reg page="2" offset="47" default="0"><name lang="en">Event Triple(ON): Target SubZone</name><access>rw</access></reg>
+            <reg page="2" offset="48" default="0"><name lang="en">Event Triple(ON): Target Index</name><access>rw</access></reg>
+            <reg page="2" offset="49" default="0"><name lang="en">Event Triple(ON): Argument MSB</name><access>rw</access></reg>
+            <reg page="2" offset="50" default="0"><name lang="en">Event Triple(ON): Argument LSB</name><access>rw</access></reg>
+            <reg page="2" offset="51" default="0"><name lang="en">Event Triple(ON): Dual Info Emission</name><access>rw</access><valuelist>
+                <item value="0" name="Disabled" /><item value="1" name="Generic BUTTON" /><item value="2" name="Specific CLICK" />
+            </valuelist></reg>
+            <reg page="2" offset="52" default="0"><name lang="en">Event Triple(ON): Expected LED Feedback</name><access>rw</access><valuelist>
+                <item value="0" name="None (Instant)" /><item value="3" name="On" /><item value="4" name="Off" /><item value="7" name="Opened" /><item value="8" name="Closed" /><item value="12" name="Pulse" /><item value="24" name="Stopped" /><item value="25" name="Started" /><item value="32" name="Active" /><item value="33" name="Inactive" /><item value="34" name="Busy" /><item value="35" name="Idle" /><item value="40" name="Level Changed" /><item value="59" name="Shutter Up" /><item value="60" name="Shutter Down" /><item value="61" name="Shutter Left" /><item value="62" name="Shutter Right" /><item value="63" name="Shutter End Top" /><item value="64" name="Shutter End Bottom" /><item value="65" name="Shutter End Middle" /><item value="66" name="Shutter End Preset" /><item value="67" name="Shutter End Left" /><item value="68" name="Shutter End Right" /><item value="75" name="Lock" /><item value="76" name="Unlock" /><item value="86" name="Incremented" /><item value="87" name="Decremented" />
+            </valuelist></reg>
+
+            
+            <reg page="2" offset="53" default="0"><name lang="en">Event Long(OFF): Type</name><description lang="en">Action sent on CLASS1.CONTROL</description><access>rw</access><valuelist>
+                <item value="0" name="No Action" /><item value="1" name="Mute" /><item value="3" name="Open" /><item value="4" name="Close" /><item value="5" name="TurnOn" /><item value="6" name="TurnOff" /><item value="7" name="Start" /><item value="8" name="Stop" /><item value="15" name="Activate" /><item value="16" name="Deactivate" /><item value="17" name="TurnAllOff" /><item value="18" name="TurnAllOn" /><item value="20" name="DimLamps" /><item value="29" name="Toggle State" /><item value="30" name="TimedPulseOn" /><item value="31" name="TimedPulseOff" /><item value="34" name="Shutter Up" /><item value="35" name="Shutter Down" /><item value="36" name="Shutter Left" /><item value="37" name="Shutter Right" /><item value="42" name="Lock" /><item value="43" name="Unlock" /><item value="52" name="Increment" /><item value="53" name="Decrement" />
+            </valuelist></reg>
+            <reg page="2" offset="54" default="0"><name lang="en">Event Long(OFF): Target Zone</name><access>rw</access></reg>
+            <reg page="2" offset="55" default="0"><name lang="en">Event Long(OFF): Target SubZone</name><access>rw</access></reg>
+            <reg page="2" offset="56" default="0"><name lang="en">Event Long(OFF): Target Index</name><access>rw</access></reg>
+            <reg page="2" offset="57" default="0"><name lang="en">Event Long(OFF): Argument MSB</name><access>rw</access></reg>
+            <reg page="2" offset="58" default="0"><name lang="en">Event Long(OFF): Argument LSB</name><access>rw</access></reg>
+            <reg page="2" offset="59" default="0"><name lang="en">Event Long(OFF): Dual Info Emission</name><access>rw</access><valuelist>
+                <item value="0" name="Disabled" /><item value="1" name="Generic BUTTON" /><item value="2" name="Specific CLICK" />
+            </valuelist></reg>
+            <reg page="2" offset="60" default="0"><name lang="en">Event Long(OFF): Expected LED Feedback</name><access>rw</access><valuelist>
+                <item value="0" name="None (Instant)" /><item value="3" name="On" /><item value="4" name="Off" /><item value="7" name="Opened" /><item value="8" name="Closed" /><item value="12" name="Pulse" /><item value="24" name="Stopped" /><item value="25" name="Started" /><item value="32" name="Active" /><item value="33" name="Inactive" /><item value="34" name="Busy" /><item value="35" name="Idle" /><item value="40" name="Level Changed" /><item value="59" name="Shutter Up" /><item value="60" name="Shutter Down" /><item value="61" name="Shutter Left" /><item value="62" name="Shutter Right" /><item value="63" name="Shutter End Top" /><item value="64" name="Shutter End Bottom" /><item value="65" name="Shutter End Middle" /><item value="66" name="Shutter End Preset" /><item value="67" name="Shutter End Left" /><item value="68" name="Shutter End Right" /><item value="75" name="Lock" /><item value="76" name="Unlock" /><item value="86" name="Incremented" /><item value="87" name="Decremented" />
+            </valuelist></reg>
+
+             
+            <reg page="2" offset="61" default="0"><name lang="en">Event Long(ON): Type</name><description lang="en">Action sent on CLASS1.CONTROL</description><access>rw</access><valuelist>
+                <item value="0" name="No Action" /><item value="1" name="Mute" /><item value="3" name="Open" /><item value="4" name="Close" /><item value="5" name="TurnOn" /><item value="6" name="TurnOff" /><item value="7" name="Start" /><item value="8" name="Stop" /><item value="15" name="Activate" /><item value="16" name="Deactivate" /><item value="17" name="TurnAllOff" /><item value="18" name="TurnAllOn" /><item value="20" name="DimLamps" /><item value="29" name="Toggle State" /><item value="30" name="TimedPulseOn" /><item value="31" name="TimedPulseOff" /><item value="34" name="Shutter Up" /><item value="35" name="Shutter Down" /><item value="36" name="Shutter Left" /><item value="37" name="Shutter Right" /><item value="42" name="Lock" /><item value="43" name="Unlock" /><item value="52" name="Increment" /><item value="53" name="Decrement" />
+            </valuelist></reg>
+            <reg page="2" offset="62" default="0"><name lang="en">Event Long(ON): Target Zone</name><access>rw</access></reg>
+            <reg page="2" offset="63" default="0"><name lang="en">Event Long(ON): Target SubZone</name><access>rw</access></reg>
+            <reg page="2" offset="64" default="0"><name lang="en">Event Long(ON): Target Index</name><access>rw</access></reg>
+            <reg page="2" offset="65" default="0"><name lang="en">Event Long(ON): Argument MSB</name><access>rw</access></reg>
+            <reg page="2" offset="66" default="0"><name lang="en">Event Long(ON): Argument LSB</name><access>rw</access></reg>
+            <reg page="2" offset="67" default="0"><name lang="en">Event Long(ON): Dual Info Emission</name><access>rw</access><valuelist>
+                <item value="0" name="Disabled" /><item value="1" name="Generic BUTTON" /><item value="2" name="Specific CLICK" />
+            </valuelist></reg>
+            <reg page="2" offset="68" default="0"><name lang="en">Event Long(ON): Expected LED Feedback</name><access>rw</access><valuelist>
+                <item value="0" name="None (Instant)" /><item value="3" name="On" /><item value="4" name="Off" /><item value="7" name="Opened" /><item value="8" name="Closed" /><item value="12" name="Pulse" /><item value="24" name="Stopped" /><item value="25" name="Started" /><item value="32" name="Active" /><item value="33" name="Inactive" /><item value="34" name="Busy" /><item value="35" name="Idle" /><item value="40" name="Level Changed" /><item value="59" name="Shutter Up" /><item value="60" name="Shutter Down" /><item value="61" name="Shutter Left" /><item value="62" name="Shutter Right" /><item value="63" name="Shutter End Top" /><item value="64" name="Shutter End Bottom" /><item value="65" name="Shutter End Middle" /><item value="66" name="Shutter End Preset" /><item value="67" name="Shutter End Left" /><item value="68" name="Shutter End Right" /><item value="75" name="Lock" /><item value="76" name="Unlock" /><item value="86" name="Incremented" /><item value="87" name="Decremented" />
+            </valuelist></reg>
+
+            
+            
+            
+            
+            
+            
+            
+
+            <reg page="0" offset="80" default="50" min="1" max="255">
+                <name lang="en">Shutter: Dead Time</name>
+                <description lang="en">Mandatory pause between motor direction changes (x10ms). Default 50 = 500ms. Prevents simultaneous relay activation (H-bridge protection).</description>
+                <access>rw</access>
+            </reg>
+
+            <reg page="0" offset="81" default="120">
+                <name lang="en">Shutter: Course Up Time MSB</name>
+                <description lang="en">Upper byte of full-stroke UP travel time in ms (Big Endian). Course Up = (MSB &lt;&lt; 8) | LSB. Default: 30720ms (0x7800).</description>
+                <access>rw</access>
+            </reg>
+
+            <reg page="0" offset="82" default="0">
+                <name lang="en">Shutter: Course Up Time LSB</name>
+                <description lang="en">Lower byte of full-stroke UP travel time in ms.</description>
+                <access>rw</access>
+            </reg>
+
+            <reg page="0" offset="83" default="120">
+                <name lang="en">Shutter: Course Down Time MSB</name>
+                <description lang="en">Upper byte of full-stroke DOWN travel time in ms (Big Endian). Default: 30720ms (0x7800).</description>
+                <access>rw</access>
+            </reg>
+
+            <reg page="0" offset="84" default="0">
+                <name lang="en">Shutter: Course Down Time LSB</name>
+                <description lang="en">Lower byte of full-stroke DOWN travel time in ms.</description>
+                <access>rw</access>
+            </reg>
+
+            <reg page="0" offset="85" default="0" min="0" max="100">
+                <name lang="en">Shutter: Preset 1 Position (%)</name>
+                <description lang="en">Target position for BTN1 Single Click in Shutter Mode (0-100%). Default: 0% (fully open). Activated by Homing if position is unknown. Saved via Dual Long Click.</description>
+                <access>rw</access>
+            </reg>
+
+            <reg page="0" offset="86" default="100" min="0" max="100">
+                <name lang="en">Shutter: Preset 2 Position (%)</name>
+                <description lang="en">Target position for BTN2 Single Click in Shutter Mode (0-100%). Default: 100% (fully closed). Activated by Homing if position is unknown. Saved via Dual Long Click.</description>
+                <access>rw</access>
+            </reg>
+
+            <reg page="0" offset="5" default="1">
+                <name lang="en">Firmware: Config Structure Version</name>
+                <description lang="en">Read-Only. Config layout version managed by firmware (migration chain at boot). VSCP writes are absorbed (echo current). Manual change risks factory reset on next boot.</description>
+                <access>r</access>
+            </reg>
+
+            <reg page="0" offset="6" default="0">
+                <name lang="en">Diagnostics: CAN Transmit Error Counter</name>
+                <description lang="en">Read-Only. Live transmit error counter from the CAN controller (RAM — not stored). Rises by 8 per failed frame, falls by 1 per successful frame. Above 255 the controller enters bus-off. VSCP writes are absorbed (echo current).</description>
+                <access>r</access>
+            </reg>
+
+            <reg page="0" offset="7" default="0">
+                <name lang="en">Diagnostics: CAN Receive Error Counter</name>
+                <description lang="en">Read-Only. Live receive error counter from the CAN controller (RAM — not stored). VSCP writes are absorbed (echo current).</description>
+                <access>r</access>
+            </reg>
+
+            <reg page="0" offset="8" default="0">
+                <name lang="en">Diagnostics: CAN Bus-Off Count</name>
+                <description lang="en">Read-Only. Bus-off entries counted since boot, saturates at 255 (RAM — not stored). Mirrored in the recovery telegram data[0]. VSCP writes are absorbed (echo current).</description>
+                <access>r</access>
+            </reg>
+
+        <reg page="0" offset="9" default="0"><name lang="en">Device: Hardware Variant</name><description lang="en">Read-Only. Hardware variant detected at boot (0 = 1-button, 1 = 2-button). Moved from Global Control bit 6 (layout v2).</description><access>r</access></reg>
+
+        <reg page="0" offset="15" default="0"><name lang="en">Factory: Test Entry</name><description lang="en">Production self-test gate. Write 0x55 (arm), then 0xAA within 5 s (enter). Readback shows entry progress (0x00 idle / 0x55 armed / 0xAA active). RAM only, no EEPROM trace, no config reload. See spec section 6 for the operator sequence.</description><access>rw</access></reg>
+
+        <reg page="0" offset="14" default="0"><name lang="en">Factory: Current Step</name><description lang="en">Read-only. Live factory sequence step (0 = idle/inactive, 1-3 = LED R/G/B, 4-5 = wait BTN1/BTN2, 6 = relay, 7 = CAN beacon, 8 = EEPROM, 9 = temperature, 10 = PASS). In DONE_FAIL reports the failed step number (4-9), not 11.</description><access>r</access></reg></registers>
+
+        <remotevars>
+            <remotevar name="Temp: Alarm Threshold" type="int16_t" default="650" page="0" offset="24" min="-400" max="1250" access="rw">
+                <description lang="en">Signed Int16 alarm threshold in 0.1 C, big-endian MSB (0x18) + LSB (0x19). Valid range -400..1250 (-40.0..+125.0 C); out-of-range writes are rejected by firmware (read-back echoes current value).</description>
+            </remotevar>
+            <remotevar name="Temp: Current Value" type="int16_t" default="0" page="0" offset="30" access="r">
+                <description lang="en">Read-only. Current measured temperature in 0.1 C (Signed Int16, big-endian 0x1E + 0x1F).</description>
+            </remotevar>
+            <remotevar name="Temp: Hysteresis" type="uint8_t" default="20" page="0" offset="26" min="0" max="100" access="rw">
+                <description lang="en">Hysteresis in 0.1 C (Uint8). Valid range 0..100 (0..10.0 C); larger values are rejected by firmware.</description>
+            </remotevar>
+            <remotevar name="Temp: Report Interval" type="uint8_t" default="0" page="0" offset="23" access="rw">
+                <description lang="en">Interval for cyclic temperature reporting (seconds). Set to 0 to disable cyclic reports.</description>
+            </remotevar>
+        </remotevars>
+
+        <events>
+            
+            <event class="1" type="3">
+                <name lang="en">Temperature Alarm</name>
+                <description lang="en">Emitted when local temperature exceeds the configured threshold.</description>
+                <priority>2</priority>
+            </event>
+
+            <event class="1" type="14">
+                <name lang="en">Temperature Alarm Reset</name>
+                <description lang="en">Emitted when temperature falls back below threshold minus hysteresis.</description>
+                <priority>2</priority>
+            </event>
+
+            <event class="10" type="6">
+                <name lang="en">Temperature Report</name>
+                <description lang="en">Cyclic measurement report (normalized integer format).</description>
+                <priority>3</priority>
+            </event>
+
+            <event class="20" type="1">
+                <name lang="en">Button Press/Release</name>
+                <description lang="en">Generic Button Information event (emitted if Dual Mode = 1).</description>
+                <priority>3</priority>
+            </event>
+
+            <event class="20" type="69">
+                <name lang="en">Long Click</name>
+                <description lang="en">Specific Long Click Information event (emitted if Dual Mode = 2).</description>
+                <priority>3</priority>
+            </event>
+
+            <event class="20" type="70">
+                <name lang="en">Single Click</name>
+                <description lang="en">Specific Single Click Information event (emitted if Dual Mode = 2).</description>
+                <priority>3</priority>
+            </event>
+
+            <event class="20" type="71">
+                <name lang="en">Double Click</name>
+                <description lang="en">Specific Double Click Information event (emitted if Dual Mode = 2).</description>
+                <priority>3</priority>
+            </event>
+
+            <event class="20" type="72">
+                <name lang="en">Triple Click</name>
+                <description lang="en">Specific Triple Click Information event (emitted if Dual Mode = 2).</description>
+                <priority>3</priority>
+            </event>
+        <event class="1" type="2"><name lang="en">Temperature Alarm On</name><description lang="en">Emitted when local temperature reaches the configured threshold (alarm latch set).</description><priority>0</priority></event><event class="1" type="13"><name lang="en">Temperature Alarm Reset</name><description lang="en">Emitted when local temperature drops below threshold minus hysteresis (alarm latch cleared).</description><priority>0</priority></event><event class="120" type="11"><name lang="en">Configuration Reload ACK</name><description lang="en">Sent after a successful configuration reload (local debounce or remote RELOAD Type 10).</description><priority>3</priority></event><event class="120" type="12"><name lang="en">Configuration Reload NACK</name><description lang="en">Sent when a configuration reload fails.</description><priority>3</priority></event><event class="508" type="37"><name lang="en">CAN Bus-Off Recovery</name><description lang="en">Sent once when the CAN controller recovers from bus-off (auto recovery by silicon); data[0] carries the bus-off count.</description><priority>0</priority></event></events>
+
+    <files><firmware name="CAN Touch Switch application" target="GD32F303CC" version_major="1" version_minor="3" version_subminor="0"><description lang="en">CAN Touch Switch panel firmware (FreeRTOS + VSCP Level I). No hosted binary yet — flash via SWD or bootloader.</description></firmware></files></module>
+</vscp>

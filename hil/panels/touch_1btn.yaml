@@ -1,0 +1,20 @@
+# HIL virtual panel: single-key variant (proves the generic composition).
+# Same blocks, same HardwareMap family, one button — no code changes.
+node:
+  nickname: 0x11
+  channel: PCAN_USBBUS2
+  interface: pcan
+  bitrate: 100000
+  mdf_url: "vscp.local/mdf/touch_1btn.mdf"
+store: hil/panels/touch_1btn.json
+hardware_map: TouchSwitch2BTNMap
+inputs:
+  - {id: 0}
+outputs:
+  - {id: 0, type: dimmer, zone: 2, subzone: 0, index: 0}
+junction:
+  max_rules: null
+  feedback_timeout_s: 1.0
+  rules:
+    - {on: [0, CLICK_SINGLE], do: [dimmer, 0, TOGGLE]}
+    - {on: [0, CLICK_LONG], do: [dimmer, 0, START_SWEEP]}
