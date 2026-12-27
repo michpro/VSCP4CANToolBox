@@ -13,7 +13,7 @@ application registers:
       "version": 1,
       "created": "2026-12-27T13:45:17Z",
       "tool": "0.96",
-      "profile": "Panel ogolny",
+      "profile": "General panel",
       "device": {
         "name": "...", "model": "...", "manufacturer": "...",
         "mdf_version": "...", "register_map_sha256": "..."

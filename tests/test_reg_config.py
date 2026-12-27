@@ -76,7 +76,7 @@ _CREATED = '2026-12-27T13:45:17Z'
 def _profile(selected=None, **kwargs):
     """Builds a profile from the shared snapshot with fixed defaults."""
     params = {
-        'profile': 'Panel ogolny',
+        'profile': 'General panel',
         'tool': '0.96',
         'source': {'guid': 'AA:BB', 'nickname': 1,
                    'mdf_url': 'http://vscp.local/panel.mdf'},
@@ -114,7 +114,7 @@ def test_build_profile_filters_and_sorts():
     assert profile['version'] == rc.FORMAT_VERSION
     assert profile['created'] == _CREATED
     assert profile['tool'] == '0.96'
-    assert profile['profile'] == 'Panel ogolny'
+    assert profile['profile'] == 'General panel'
     assert profile['source'] == {
         'guid': 'AA:BB', 'nickname': 1,
         'mdf_url': 'http://vscp.local/panel.mdf'}
@@ -298,7 +298,7 @@ def test_validate_profile_roundtrip_plan():
     assert plan['blocked'] is False
     assert plan['block_reason'] == ''
     assert plan['warnings'] == []
-    assert plan['profile'] == 'Panel ogolny'
+    assert plan['profile'] == 'General panel'
     assert plan['device'] == profile['device']
     assert plan['current_device'] == rc.device_identity(
         _MODULE_INFO, _MANUFACTURER, _snapshot())
@@ -517,7 +517,7 @@ def test_real_mdf_panel_and_actuator_profiles():
 
     profile = rc.build_profile(
         panel_info, panel_maker, panel_regs, selected=candidates,
-        profile='Panel ogolny', tool='0.96', created=_CREATED)
+        profile='General panel', tool='0.96', created=_CREATED)
     assert len(profile['registers']) == len(candidates)
     assert profile['device']['model'] == 'TouchPanel-RGB-1B/2B'
 

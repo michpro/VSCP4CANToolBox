@@ -15,6 +15,7 @@ from typing import Callable
 
 import customtkinter as ctk
 from .common import set_app_icon
+from .tooltip import ToolTip
 
 
 def _icon_path() -> str:
@@ -143,18 +144,31 @@ class SaveConfigDialog(ctk.CTkToplevel): # pylint: disable=too-many-instance-att
 
         label_row = ctk.CTkFrame(main, fg_color='transparent')
         label_row.pack(fill='x', pady=(8, 0))
-        ctk.CTkLabel(label_row, text='Profile name:', width=95,
-                     anchor='w').pack(side='left')
+        self.profile_name_label = ctk.CTkLabel(
+            label_row, text='Profile name (optional):', width=150, anchor='w')
+        self.profile_name_label.pack(side='left')
         self.entry_label = ctk.CTkEntry(
             label_row, textvariable=self._label_var,
-            placeholder_text='Optional label stored in the profile')
+            placeholder_text='Label stored in the profile')
         self.entry_label.pack(side='left', fill='x', expand=True)
+        profile_name_tip = (
+            'Optional human-readable label describing this register '
+            'configuration. It is saved in the JSON "profile" field and shown '
+            'in the Load configuration preview. It does not affect validation '
+            'or device matching. Example: "General panel". Leave empty to omit '
+            'the label.')
+        self._profile_name_tooltips = (
+            ToolTip(self.profile_name_label, profile_name_tip),
+            ToolTip(self.entry_label, profile_name_tip),
+        )
 
         filter_row = ctk.CTkFrame(main, fg_color='transparent')
         filter_row.pack(fill='x', pady=(8, 4))
+        ctk.CTkLabel(filter_row, text='Filter (name/0xNN):', width=150,
+                     anchor='w').pack(side='left')
         self.entry_filter = ctk.CTkEntry(
             filter_row, textvariable=self._filter_var,
-            placeholder_text='Filter by name or 0xNN offset')
+            placeholder_text='Name or 0xNN offset')
         self.entry_filter.pack(side='left', fill='x', expand=True, padx=(0, 6))
         self._filter_var.trace_add('write', self._on_filter_changed)
 
@@ -194,7 +208,7 @@ class SaveConfigDialog(ctk.CTkToplevel): # pylint: disable=too-many-instance-att
         for page in sorted(pages):
             header = ctk.CTkLabel(
                 self.scroll, text=f'Page {page:d}',
-                font=ctk.CTkFont(size=12, weight='bold'), anchor='w')
+                font=ctk.CTkFont(size=15, weight='bold'), anchor='w')
             header.grid(row=row_index, column=0, sticky='w', padx=6, pady=(8, 2))
             self._items.append({
                 'widget': header, 'row': row_index, 'searchable': f'page {page:d}',
@@ -212,8 +226,8 @@ class SaveConfigDialog(ctk.CTkToplevel): # pylint: disable=too-many-instance-att
                 self._vars[(page, offset)] = var
                 checkbox = ctk.CTkCheckBox(
                     self.scroll, text=text, variable=var, command=self._update_count,
-                    checkbox_width=18, checkbox_height=18)
-                checkbox.grid(row=row_index, column=0, sticky='w', padx=14, pady=1)
+                    height=20, checkbox_width=18, checkbox_height=18)
+                checkbox.grid(row=row_index, column=0, sticky='w', padx=14, pady=0)
                 self._items.append({
                     'widget': checkbox, 'row': row_index,
                     'searchable': f'0x{offset:02x} {name}'.lower(),
@@ -335,16 +349,92 @@ def _device_summary(device: dict) -> str:
     return result
 
 
-def entry_row_text(entry: dict) -> str:
+_NAME_COLUMN_MIN = 42
+_NAME_COLUMN_MAX = 80
+_COLOR_INVALID = ('#C0392B', '#E74C3C')
+_COLOR_WRITE = ('#1565C0', '#64B5F6')
+
+
+def entry_row_color(entry: dict):
     """
-    Formats one validated profile entry for the preview list.
+    Returns the preview row text color for a validated profile entry.
 
     Args:
         entry: Entry dict from reg_config.validate_profile()['entries'].
 
     Returns:
+        tuple[str, str] | None: (light, dark) color pair; red for invalid
+        entries, blue for entries that will be written, None for unchanged
+        valid entries (default theme color, black in light mode).
+    """
+    result = None
+    if not isinstance(entry, dict) or True is not bool(entry.get('valid')):
+        result = _COLOR_INVALID
+    elif True is not bool(entry.get('same')):
+        result = _COLOR_WRITE
+    return result
+
+
+def _entry_search_text(entry: dict) -> str:
+    """
+    Builds the lowercase filter text for one preview entry.
+
+    Args:
+        entry: Entry dict from reg_config.validate_profile()['entries'].
+
+    Returns:
+        str: Searchable text with page:offset, offset and register name.
+    """
+    page = entry.get('page')
+    offset = entry.get('offset')
+    name = str(entry.get('current_name') or entry.get('name') or '')
+    parts = []
+    if isinstance(page, int) and isinstance(offset, int):
+        parts.append(f'{page}:0x{offset:02x}')
+    if isinstance(offset, int):
+        parts.append(f'0x{offset:02x}')
+    parts.append(name)
+    result = ' '.join(parts).lower()
+    return result
+
+
+def name_column_width(entries: list) -> int:
+    """
+    Computes the Register column width for a set of preview entries.
+
+    The column is fixed per dialog: it fits the longest register name,
+    bounded between 42 and 80 characters. All rows use the same width
+    (monospace font), so the Change column stays aligned.
+
+    Args:
+        entries: Entry dicts from reg_config.validate_profile()['entries'].
+
+    Returns:
+        int: Register column width in characters.
+    """
+    longest = 0
+    for entry in entries or []:
+        if isinstance(entry, dict):
+            name = str(entry.get('current_name') or entry.get('name') or '')
+            if len(name) > longest:
+                longest = len(name)
+    result = max(_NAME_COLUMN_MIN, min(_NAME_COLUMN_MAX, longest))
+    return result
+
+
+def entry_row_text(entry: dict, name_width: int = _NAME_COLUMN_MIN) -> str:
+    """
+    Formats one validated profile entry for the preview list.
+
+    Args:
+        entry: Entry dict from reg_config.validate_profile()['entries'].
+        name_width: Fixed Register column width in characters; names longer
+            than the width are truncated with an ellipsis.
+
+    Returns:
         str: Single-line preview text with address, name, change and status.
     """
+    width = max(8, int(name_width))
     page = entry.get('page')
     offset = entry.get('offset')
     if isinstance(page, int) and isinstance(offset, int):
@@ -354,8 +444,8 @@ def entry_row_text(entry: dict) -> str:
     else:
         address = '?'
     name = str(entry.get('current_name') or entry.get('name') or '')
-    if len(name) > 42:
-        name = name[:39] + '...'
+    if len(name) > width:
+        name = name[:width - 3] + '...'
     current_value = entry.get('current_value')
     value = entry.get('value')
     cur_text = f'0x{current_value:02X}' if isinstance(current_value, int) else '--'
@@ -364,7 +454,7 @@ def entry_row_text(entry: dict) -> str:
         status = 'no change' if True is bool(entry.get('same')) else 'write'
     else:
         status = 'INVALID: ' + str(entry.get('problem') or 'unknown error')
-    result = f'{address:<8} {name:<42} {cur_text} -> {new_text}   {status}'
+    result = f'{address:<8} {name:<{width}} {cur_text} -> {new_text}   {status}'
     return result
 
 
@@ -392,10 +482,14 @@ class LoadConfigDialog(ctk.CTkToplevel): # pylint: disable=too-many-instance-att
                 True when writing started and the dialog may close.
         """
         super().__init__(parent)
+        self.withdraw()
         self.plan = plan if isinstance(plan, dict) else {}
         self.filename = str(filename or '')
         self.on_apply = on_apply
         self._vars = []
+        self._row_widgets = []
+        self._search_texts = []
+        self._filter_var = ctk.StringVar()
         blocked = True is bool(self.plan.get('blocked'))
         width, height = (680, 420) if blocked else (900, 700)
 
@@ -406,7 +500,45 @@ class LoadConfigDialog(ctk.CTkToplevel): # pylint: disable=too-many-instance-att
         self.after(250, lambda: set_app_icon(self, _icon_path()))
 
         self._build_ui(node_id)
+        if not blocked:
+            widened = self._width_for_content(width)
+            if widened > width:
+                _center_on_parent(self, parent, widened, height)
+        self.deiconify()
         _make_modal(self, parent)
+
+
+    def _width_for_content(self, base_width: int) -> int:
+        """Returns a dialog width wide enough for the widest preview row.
+
+        Long INVALID reasons or long register names can make a row wider
+        than the default window. Only grows the dialog (up to 95% of the
+        screen width); never shrinks below base_width.
+
+        Args:
+            base_width: Default dialog width in pixels.
+
+        Returns:
+            int: Width in pixels (base_width or larger).
+        """
+        result = base_width
+        try:
+            self.update_idletasks()
+            max_row = 0
+            for child in self.scroll.winfo_children():
+                request = child.winfo_reqwidth()
+                if request > max_row:
+                    max_row = request
+            # pylint: disable-next=protected-access
+            canvas = self.scroll._parent_canvas
+            available = canvas.winfo_width() - 16
+            excess = max_row - available
+            if 0 < excess and 0 < canvas.winfo_width():
+                cap = int(self.winfo_screenwidth() * 0.95)
+                result = min(cap, base_width + excess + 8)
+        except Exception: # pylint: disable=broad-except
+            result = base_width
+        return result
 
 
     def _build_ui(self, node_id: int) -> None:
@@ -420,7 +552,7 @@ class LoadConfigDialog(ctk.CTkToplevel): # pylint: disable=too-many-instance-att
         main.pack(fill='both', expand=True, padx=12, pady=12)
 
         ctk.CTkLabel(main, text=f'Node 0x{node_id:02X}',
-                     font=ctk.CTkFont(size=14, weight='bold'),
+                     font=ctk.CTkFont(size=12, weight='bold'),
                      anchor='w').pack(fill='x')
         profile = str(self.plan.get('profile', '') or '')
         file_text = f'File: {os.path.basename(self.filename) or "(none)"}'
@@ -429,13 +561,21 @@ class LoadConfigDialog(ctk.CTkToplevel): # pylint: disable=too-many-instance-att
         ctk.CTkLabel(main, text=file_text, anchor='w',
                      justify='left', wraplength=840).pack(fill='x')
 
-        device_text = (
-            'Profile device: '
-            + _device_summary(self.plan.get('device', {}))
-            + '\nTarget device:  '
-            + _device_summary(self.plan.get('current_device', {})))
-        ctk.CTkLabel(main, text=device_text, justify='left', anchor='w',
-                     wraplength=840).pack(fill='x', pady=(6, 0))
+        device_frame = ctk.CTkFrame(main, fg_color='transparent')
+        device_frame.pack(fill='x', pady=(6, 0))
+        device_frame.grid_columnconfigure(1, weight=1)
+        ctk.CTkLabel(device_frame, text='Profile device:', anchor='w').grid(
+            row=0, column=0, sticky='w', padx=(0, 6))
+        ctk.CTkLabel(device_frame,
+                     text=_device_summary(self.plan.get('device', {})),
+                     anchor='w', justify='left', wraplength=700).grid(
+            row=0, column=1, sticky='w')
+        ctk.CTkLabel(device_frame, text='Target device:', anchor='w').grid(
+            row=1, column=0, sticky='w', padx=(0, 6))
+        ctk.CTkLabel(device_frame,
+                     text=_device_summary(self.plan.get('current_device', {})),
+                     anchor='w', justify='left', wraplength=700).grid(
+            row=1, column=1, sticky='w')
 
         if True is bool(self.plan.get('blocked')):
             reason = str(self.plan.get('block_reason', '') or 'unknown reason')
@@ -472,24 +612,43 @@ class LoadConfigDialog(ctk.CTkToplevel): # pylint: disable=too-many-instance-att
         ctk.CTkLabel(main, text=summary, anchor='w',
                      wraplength=840).pack(fill='x', pady=(8, 0))
 
+        filter_row = ctk.CTkFrame(main, fg_color='transparent')
+        filter_row.pack(fill='x', pady=(4, 2))
+        ctk.CTkLabel(filter_row, text='Filter (name/0xNN):', width=150,
+                     anchor='w').pack(side='left')
+        self.entry_filter = ctk.CTkEntry(
+            filter_row, textvariable=self._filter_var,
+            placeholder_text='Name or 0xNN offset')
+        self.entry_filter.pack(side='left', fill='x', expand=True, padx=(0, 6))
+        self._filter_var.trace_add('write', self._on_filter_changed)
+        ctk.CTkButton(filter_row, text='All', width=64,
+                      command=lambda: self._set_visible(True)).pack(side='left', padx=(0, 4))
+        ctk.CTkButton(filter_row, text='None', width=64,
+                      command=lambda: self._set_visible(False)).pack(side='left')
+
+        self._row_font = ctk.CTkFont(family='Ubuntu Mono', size=15)
+        self._name_width = name_column_width(entries)
         self.scroll = ctk.CTkScrollableFrame(main)
         self.scroll.pack(fill='both', expand=True, pady=(6, 6))
         self.scroll.grid_columnconfigure(0, weight=1)
         if entries:
-            for idx, entry in enumerate(entries):
+            header = ctk.CTkLabel(
+                self.scroll,
+                text=f'{"Address":<8} {"Register":<{self._name_width}} {"Change":<12}   Status',
+                font=self._row_font, text_color=('gray35', 'gray65'), anchor='w')
+            header.grid(row=0, column=0, sticky='w', padx=(32, 0), pady=(2, 2))
+            for idx, entry in enumerate(entries, start=1):
                 var = ctk.BooleanVar(value=True)
-                if True is not bool(entry.get('valid')):
-                    color = ('#C0392B', '#E74C3C')
-                elif True is bool(entry.get('same')):
-                    color = ('gray35', 'gray65')
-                else:
-                    color = None
+                color = entry_row_color(entry)
                 checkbox = ctk.CTkCheckBox(
-                    self.scroll, text=entry_row_text(entry), variable=var,
-                    command=self._update_state, checkbox_width=18,
-                    checkbox_height=18, text_color=color)
-                checkbox.grid(row=idx, column=0, sticky='w', padx=8, pady=2)
+                    self.scroll,
+                    text=entry_row_text(entry, self._name_width), variable=var,
+                    command=self._update_state, height=20, checkbox_width=18,
+                    checkbox_height=18, text_color=color, font=self._row_font)
+                checkbox.grid(row=idx, column=0, sticky='w', padx=8, pady=0)
                 self._vars.append((var, entry))
+                self._row_widgets.append(checkbox)
+                self._search_texts.append(_entry_search_text(entry))
         else:
             ctk.CTkLabel(self.scroll, text='Profile contains no registers.',
                          anchor='w').grid(row=0, column=0, sticky='w', padx=8, pady=8)
@@ -508,6 +667,45 @@ class LoadConfigDialog(ctk.CTkToplevel): # pylint: disable=too-many-instance-att
         if invalid_count:
             ctk.CTkButton(bottom, text='Uncheck invalid', width=120,
                           command=self._uncheck_invalid).pack(side='right', padx=(6, 6))
+        self._update_state()
+
+
+    def _on_filter_changed(self, *_args) -> None:
+        """
+        Shows only preview rows matching the current filter text.
+
+        Args:
+            *_args: Variable trace callback arguments (unused).
+        """
+        needle = str(self._filter_var.get() or '').strip().lower()
+        for idx, widget in enumerate(self._row_widgets):
+            visible = not needle or needle in self._search_texts[idx]
+            if visible:
+                widget.grid()
+            else:
+                widget.grid_remove()
+
+
+    def _set_visible(self, value: bool) -> None:
+        """
+        Checks or unchecks all visible preview rows.
+
+        Selecting (True) only checks valid visible rows: invalid entries
+        stay unchecked because they block Apply. Clearing (False) unchecks
+        every visible row, including invalid ones.
+
+        Args:
+            value: True to select valid visible rows, False to clear visible rows.
+        """
+        for idx, widget in enumerate(self._row_widgets):
+            if not widget.winfo_manager():
+                continue
+            var, entry = self._vars[idx]
+            if True is value:
+                if True is bool(entry.get('valid')):
+                    var.set(True)
+            else:
+                var.set(False)
         self._update_state()
 
 
