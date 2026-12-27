@@ -3988,7 +3988,7 @@ _class_1_configuration = [
                                                                                   3: {'l': 2, 't': 'uint', 'd': 'Configuration ID'},
                                                                                   4: {'l': 1, 't': 'confstat', 'd': 'Control byte'}}
                                                                          }},    # Reload configuration
-    {'type': 'REALOD_ACK',                          'id': 11,   'descr': {'str': 'Reload configuration acknowledge',
+    {'type': 'RELOAD_ACK',                          'id': 11,   'descr': {'str': 'Reload configuration acknowledge',
                                                                           'dlc': {0: {'l': 2, 't': 'uint', 'd': 'Configuration ID'}}
                                                                          }},    # Reload configuration acknowledge
     {'type': 'RELOAD_NACK',                         'id': 12,   'descr': {'str': 'Reload configuration negative acknowledge',
