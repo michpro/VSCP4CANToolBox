@@ -11,14 +11,18 @@ It handles displaying, reading, and writing VSCP registers using a Treeview.
 # pylint: disable=too-many-lines
 
 
+import sys
 import customtkinter as ctk
 import tk_async_execute as tae
+from CTkMessagebox import CTkMessagebox
 import vscp
+from vscp import reg_config
 from gui.common import update_progress
 from .info_widget import ScrollableInfoTable
 from .treeview import CTkTreeview
 from .tooltip import ToolTip
 from .popup import CTkFloatingWindow
+from .reg_config_dialog import SaveConfigDialog, LoadConfigDialog
 
 
 class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes, too-many-ancestors
@@ -70,7 +74,7 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
 
         # --- Context Menu (Popup) ---
         # Using self.widget.winfo_toplevel() as master to ensure correct parenting on the Toplevel window
-        self.dropdown = CTkFloatingWindow(self.widget.winfo_toplevel(), width=220)
+        self.dropdown = CTkFloatingWindow(self.widget.winfo_toplevel(), width=280)
 
         self.dropdown_bt_read_all = ctk.CTkButton(self.dropdown.frame, border_spacing=0, corner_radius=0,
                                                   text="Read all registers", command=self._bt_read_all_registers)
@@ -87,6 +91,17 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
         self.dropdown_bt_write_all = ctk.CTkButton(self.dropdown.frame, border_spacing=0, corner_radius=0,
                                                    text="Write all registers", command=self._bt_write_all_registers)
         self.dropdown_bt_write_all.pack(expand=True, fill="x", padx=0, pady=0)
+
+        ctk.CTkFrame(self.dropdown.frame, height=1, corner_radius=0,
+                     fg_color=('gray70', 'gray30')).pack(expand=True, fill='x', padx=0, pady=2)
+
+        self.dropdown_bt_save_config = ctk.CTkButton(self.dropdown.frame, border_spacing=0, corner_radius=0,
+                                                     text="Save configuration...", command=self._bt_save_configuration)
+        self.dropdown_bt_save_config.pack(expand=True, fill="x", padx=0, pady=0)
+
+        self.dropdown_bt_load_config = ctk.CTkButton(self.dropdown.frame, border_spacing=0, corner_radius=0,
+                                                     text="Load configuration...", command=self._bt_load_configuration)
+        self.dropdown_bt_load_config.pack(expand=True, fill="x", padx=0, pady=0)
         # ----------------------------
 
         # --- Info Panel ---
@@ -299,30 +314,49 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
         self._notify_remote_vars()
 
 
-    async def _execute_write_registers(self, registers_map: dict) -> None: # pylint: disable=too-many-locals, too-many-branches, too-many-statements
+    async def _execute_write_registers(self, registers_map: dict, stop_on_error: bool = False) -> dict: # pylint: disable=too-many-locals, too-many-branches, too-many-statements
         """
         Helper method to execute write operations for a provided map of registers.
 
         Handles node probing, chunking, writing to VSCP, verification, and UI updates.
+        Returns a report so callers (e.g. configuration restore) can show mismatches
+        and transfer errors. Existing menu actions ignore the return value.
 
         Args:
             registers_map: A dictionary where keys are page numbers (int)
                                   and values are dictionaries mapping address (int) to value (int).
+            stop_on_error: When True, stop at the first failed chunk (no response).
+
+        Returns:
+            dict: Report with 'probed' (bool), 'written' (list of (page, addr, value)),
+                  'mismatches' (dicts with page/offset/requested/readback),
+                  'errors' (dicts with page/offset/count/reason) and 'aborted' (bool).
         """
+        report = {
+            'probed': False,
+            'written': [],
+            'mismatches': [],
+            'errors': [],
+            'aborted': False,
+        }
         vscp.set_async_work(True)
         update_progress(0.0)
 
         if not registers_map:
             vscp.set_async_work(False)
             update_progress(1.0)
-            return
+            return report
 
         # 1. Check if node is online
         found_node = await vscp.probe_node(self.node_id)
         if found_node is None:
+            report['errors'].append({
+                'page': None, 'offset': None, 'count': 0,
+                'reason': 'node probe failed'})
             vscp.set_async_work(False)
             update_progress(1.0)
-            return
+            return report
+        report['probed'] = True
 
         # 2. Calculate total chunks for progress bar
         sorted_pages = sorted(registers_map.keys())
@@ -351,7 +385,10 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
         update_progress(progress)
 
         # 3. Write registers page by page
+        aborted = False
         for page in sorted_pages:
+            if aborted:
+                break
             addresses = sorted(registers_map[page].keys())
             if not addresses:
                 continue
@@ -376,22 +413,46 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
                 returned_values = await vscp.extended_page_write_register(self.node_id, vscp_page, start_reg, values) # pylint: disable=line-too-long
 
                 if returned_values:
-                    # Update local data and UI with verified values
-                    for idx, val in enumerate(returned_values):
+                    # Update local data and UI with the values read back; compare
+                    # the readback against the requested bytes for the report.
+                    for idx in range(len(values)):
                         reg_addr = start_reg + idx
-                        hex_value = f'0x{val:02X}'
+                        requested = values[idx]
+                        readback = returned_values[idx] if idx < len(returned_values) else None
+                        if readback is None:
+                            report['mismatches'].append({
+                                'page': page, 'offset': reg_addr,
+                                'requested': requested, 'readback': None})
+                            continue
+                        hex_value = f'0x{readback:02X}'
 
-                        if reg_addr in self.registers_data[page]:
+                        if reg_addr in self.registers_data.get(page, {}):
                             self.registers_data[page][reg_addr]['value'] = hex_value
                             self.registers_data[page][reg_addr]['to_sync'] = vscp.mdf.sync_read
 
                         self._update_treeview_value(page, reg_addr, hex_value, set_sync=vscp.mdf.sync_read) # pylint: disable=line-too-long
+                        if readback == requested:
+                            report['written'].append((page, reg_addr, requested))
+                        else:
+                            report['mismatches'].append({
+                                'page': page, 'offset': reg_addr,
+                                'requested': requested, 'readback': readback})
+                else:
+                    report['errors'].append({
+                        'page': page, 'offset': start_reg, 'count': len(values),
+                        'reason': 'no response'})
+                    if True is stop_on_error:
+                        aborted = True
+                        report['aborted'] = True
                 progress += step
                 update_progress(progress)
+                if aborted:
+                    break
 
         vscp.set_async_work(False)
         update_progress(1.0)
         self._notify_remote_vars()
+        return report
 
 
     async def _read_all_registers(self, start_progress: float = 0.0) -> None:
@@ -1214,6 +1275,12 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
         state_write_sel = 'normal' if selected_modified else 'disabled'
         self.dropdown_bt_write_selected.configure(state=state_write_sel)
 
+        # 5. Configuration profile actions (enabled when snapshot is loaded)
+        has_snapshot = isinstance(getattr(self, 'registers_data', None), dict)
+        candidates = reg_config.config_candidates(self.registers_data) if has_snapshot else []
+        self.dropdown_bt_save_config.configure(state='normal' if candidates else 'disabled')
+        self.dropdown_bt_load_config.configure(state='normal' if has_snapshot else 'disabled')
+
         if '' != self.selected_row_id:
             menu.popup(event.x_root, event.y_root)
             # Bind click event to parent window to handle "click outside"
@@ -1277,3 +1344,261 @@ class RegistersTab(ctk.CTkFrame): # pylint: disable=too-many-instance-attributes
         """Callback for 'Write all registers'."""
         self._close_popup()
         tae.async_execute(self._write_all_registers(), wait=False, visible=False, pop_up=False, callback=None, master=self) # pylint: disable=line-too-long
+
+
+    def _bt_save_configuration(self):
+        """Callback for 'Save configuration...'."""
+        self._close_popup()
+        data = getattr(self, 'registers_data', None)
+        if not isinstance(data, dict):
+            CTkMessagebox(title='Error', message='Registers are not loaded yet.', icon='cancel')
+            return
+        candidates = reg_config.config_candidates(data)
+        if not candidates:
+            CTkMessagebox(title='Error', message='No writable application registers to save.', icon='cancel')
+            return
+        identity = reg_config.device_identity(
+            vscp.mdf.get_module_info(), vscp.mdf.get_module_manufacturer(), data)
+        warning = ''
+        if True is self._has_unsaved_edits():
+            warning = ('Some registers have unsaved edits in the table; '
+                       'the profile will store the values currently shown.')
+        SaveConfigDialog(self.widget.winfo_toplevel(), self.node_id, data,
+                         candidates, identity, self._save_configuration,
+                         warning=warning)
+
+
+    def _bt_load_configuration(self):
+        """Callback for 'Load configuration...'."""
+        self._close_popup()
+        data = getattr(self, 'registers_data', None)
+        if not isinstance(data, dict):
+            CTkMessagebox(title='Error', message='Registers are not loaded yet.', icon='cancel')
+            return
+        filename = ctk.filedialog.askopenfilename(
+            title='Load register configuration',
+            filetypes=[('JSON Files', '*.json')])
+        if not filename:
+            return
+        try:
+            profile = reg_config.load_file(filename)
+        except ValueError as exc:
+            CTkMessagebox(title='Error', message=str(exc), icon='cancel')
+            return
+        plan = reg_config.validate_profile(
+            profile, data, vscp.mdf.get_module_info(),
+            vscp.mdf.get_module_manufacturer())
+        LoadConfigDialog(self.widget.winfo_toplevel(), self.node_id, plan,
+                         filename, self._apply_profile)
+
+
+    def _save_configuration(self, selected: list, label: str) -> bool:
+        """Builds and saves a register configuration profile file.
+
+        Args:
+            selected: Selected (page, offset) pairs.
+            label: Optional profile name typed by the user.
+
+        Returns:
+            bool: True when the file was saved.
+        """
+        result = False
+        try:
+            profile = reg_config.build_profile(
+                vscp.mdf.get_module_info(), vscp.mdf.get_module_manufacturer(),
+                self.registers_data, selected=selected, profile=label,
+                tool=self._tool_version(), source=self._node_source())
+        except ValueError as exc:
+            CTkMessagebox(title='Error',
+                          message=f'Cannot build configuration profile: {exc}',
+                          icon='cancel')
+        else:
+            filename = ctk.filedialog.asksaveasfilename(
+                title='Save register configuration',
+                defaultextension='.json', filetypes=[('JSON Files', '*.json')],
+                initialfile=self._default_profile_filename())
+            if filename:
+                try:
+                    reg_config.save_file(filename, profile)
+                except OSError as exc:
+                    CTkMessagebox(title='Error',
+                                  message=f'Cannot save configuration file: {exc}',
+                                  icon='cancel')
+                else:
+                    result = True
+        return result
+
+
+    def _apply_profile(self, entries: list) -> bool:
+        """Validates selected profile entries and starts the async restore.
+
+        Args:
+            entries: Selected valid entry dicts from LoadConfigDialog.
+
+        Returns:
+            bool: True when the restore task was started.
+        """
+        registers_map = {}
+        for entry in entries:
+            page = entry.get('page')
+            offset = entry.get('offset')
+            value = entry.get('value')
+            if True is bool(entry.get('valid')) and isinstance(page, int) \
+                    and isinstance(offset, int) and isinstance(value, int):
+                registers_map.setdefault(page, {})[offset] = value
+        started = False
+        if registers_map:
+            total = sum(len(values) for values in registers_map.values())
+            same = sum(1 for entry in entries if True is bool(entry.get('same')))
+            tae.async_execute(
+                self._restore_configuration(registers_map, total, same),
+                wait=False, visible=False, pop_up=False, callback=None, master=self)
+            started = True
+        return started
+
+
+    async def _restore_configuration(self, registers_map: dict, total: int, same: int) -> None:
+        """Writes a validated configuration profile and shows the summary report.
+
+        Args:
+            registers_map: Registers to write (page -> offset -> value).
+            total: Number of selected entries.
+            same: Number of selected entries equal to the current value.
+        """
+        report = await self._execute_write_registers(registers_map, stop_on_error=True)
+        self._show_restore_report(report, total, same)
+
+
+    def _show_restore_report(self, report: dict, total: int, same: int) -> None:
+        """Shows a summary message after a configuration restore.
+
+        Args:
+            report: Write report returned by _execute_write_registers().
+            total: Number of selected entries.
+            same: Number of selected entries equal to the current value.
+        """
+        written = len(report.get('written', []))
+        mismatches = report.get('mismatches', [])
+        errors = report.get('errors', [])
+        lines = [
+            'Configuration restore finished:',
+            f'- Registers selected: {total}',
+            f'- Written and verified: {written}',
+            f'- Already equal before write: {same}',
+            f'- Readback mismatches: {len(mismatches)}',
+            f'- Transfer errors: {len(errors)}',
+        ]
+        if True is bool(report.get('aborted')):
+            lines.append('- Aborted at the first failed transfer.')
+        for item in mismatches[:5]:
+            readback = item.get('readback')
+            read_text = f'0x{readback:02X}' if isinstance(readback, int) else 'no data'
+            requested = item.get('requested', 0)
+            offset = item.get('offset', 0)
+            offset_text = f'0x{offset:02X}' if isinstance(offset, int) else '?'
+            lines.append(
+                f'  mismatch page {item.get("page")} offset {offset_text}: '
+                f'requested 0x{requested:02X}, read {read_text}')
+        if len(mismatches) > 5:
+            lines.append(f'  ... and {len(mismatches) - 5} more mismatches')
+        for item in errors[:5]:
+            page = item.get('page')
+            offset = item.get('offset')
+            reason = str(item.get('reason', '') or '')
+            if isinstance(page, int) and isinstance(offset, int):
+                lines.append(
+                    f'  error page {page} offset 0x{offset:02X} '
+                    f'({item.get("count", 0)} reg): {reason}')
+            else:
+                lines.append(f'  error: {reason}')
+        if len(errors) > 5:
+            lines.append(f'  ... and {len(errors) - 5} more errors')
+        icon = 'info' if not mismatches and not errors else 'warning'
+        CTkMessagebox(title='Configuration restore report',
+                      message='\n'.join(lines), icon=icon, option_1='OK')
+        if 0 < written:
+            self._offer_device_restart()
+
+
+    def _offer_device_restart(self) -> None:
+        """Offers a device restart (Type 8 + bit 5, nickname kept) after restore."""
+        msg = CTkMessagebox(
+            title='Restart device?',
+            message='Configuration restored. Restart the device so it reloads the new configuration?\n'
+                    '(nickname is kept, no rescan needed)',
+            icon='question', option_1='No', option_2='Yes')
+        if 'Yes' == str(msg.get()):
+            tae.async_execute(
+                vscp.drop_nickname_reset_device(self.node_id, True, None, None, 0),
+                wait=False, visible=False, pop_up=False, callback=None, master=self)
+
+
+    def _has_unsaved_edits(self) -> bool:
+        """Checks whether the snapshot has edits not written to the device.
+
+        Returns:
+            bool: True when any register has the pending-write marker.
+        """
+        result = False
+        data = getattr(self, 'registers_data', None)
+        if isinstance(data, dict):
+            for page_regs in data.values():
+                if not isinstance(page_regs, dict):
+                    continue
+                for info in page_regs.values():
+                    if isinstance(info, dict) and info.get('to_sync') == vscp.mdf.sync_write:
+                        result = True
+                        break
+                if result:
+                    break
+        return result
+
+
+    def _default_profile_filename(self) -> str:
+        """Builds a default file name from the MDF model.
+
+        Returns:
+            str: Sanitized file name ending with -config.json.
+        """
+        model = str(vscp.mdf.get_module_info().get('model', '') or 'device')
+        safe = ''.join(ch if ch.isalnum() or ch in '-_.' else '_' for ch in model)
+        return f'{safe or "device"}-config.json'
+
+
+    def _node_source(self) -> dict:
+        """Builds the informational source block (guid/nickname/mdf_url).
+
+        Returns:
+            dict: Source metadata stored in the profile file.
+        """
+        result = {'guid': '', 'nickname': self.node_id, 'mdf_url': ''}
+        try:
+            nodes = vscp.get_nodes()
+        except Exception: # pylint: disable=broad-except
+            nodes = []
+        for node in nodes:
+            if isinstance(node, dict) and node.get('id') == self.node_id:
+                guid = node.get('guid', '')
+                if isinstance(guid, dict):
+                    guid = guid.get('str', '')
+                elif isinstance(guid, (list, tuple)):
+                    guid = ':'.join(f'{int(byte):02X}' for byte in guid)
+                result['guid'] = str(guid or '')
+                result['mdf_url'] = str(node.get('mdf', '') or '')
+                break
+        return result
+
+
+    @staticmethod
+    def _tool_version() -> str:
+        """Returns the running ToolBox version, or '' when unavailable.
+
+        Returns:
+            str: gui.application.app.version when the application is loaded.
+        """
+        result = ''
+        module = sys.modules.get('gui.application')
+        app = getattr(module, 'app', None) if module is not None else None
+        if app is not None:
+            result = str(getattr(app, 'version', '') or '')
+        return result
